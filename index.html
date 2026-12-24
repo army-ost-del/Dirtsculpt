@@ -61,8 +61,11 @@
     </div>
     <p id="g-pop" aria-live="polite"></p>
     <p id="g-tip"></p>
-    <div class="lean ridebar"><button data-k="back" aria-label="Lean back">◀</button><button data-k="front" aria-label="Lean forward">▶</button></div>
-    <div class="pad ridebar"><button data-k="y" class="y">Y<i>No-hander</i></button><button data-k="x" class="x">X<i>Tabletop</i></button><button data-k="b" class="b">B<i>Toboggan</i></button><button data-k="a" class="a">A<i>Superman</i></button></div>
+    <p id="g-chain" hidden><span></span><b></b></p>
+    <div id="g-bal" hidden aria-hidden="true"><i></i></div>
+    <div id="g-stick" class="ridebar" role="group" aria-label="Lean and spin"><div><u data-l="-1">◀</u><u data-l="1">▶</u><u data-s="-1">⟲</u><u data-s="1">⟳</u><i></i></div><p><kbd>A D</kbd> flip <kbd>W S</kbd> spin</p></div>
+    <div class="right ridebar"><button id="g-set" aria-pressed="false" aria-label="Second set of tricks"><b>More<br>tricks</b><kbd>Shift</kbd></button>
+      <div id="g-pad" role="button" aria-label="Pump. In the air, flick for tricks"><b>Pump<kbd>Space</kbd></b><i data-d="u"></i><i data-d="r"></i><i data-d="d"></i><i data-d="l"></i></div></div>
     <div class="pan buildbar"><button data-k="back" aria-label="Look back down the course">◀</button><button data-k="front" aria-label="Look ahead on the course">▶</button></div>
     <div id="g-end" hidden><h2>Clean run</h2><p></p><button class="btn" id="g-again">Ride again</button><button class="ghost" id="g-shape">Sculpt the course</button></div>
   </div>

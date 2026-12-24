@@ -12,52 +12,61 @@ const Dirt = (() => {
   // The full-screen game (js/game.js) stretches the line into a long course and looks at it through a moving camera
   let L = 0, play = false, drive = null, aim = null; const cam = {x: 0, y: 0};
 
-  // Shapes are lists of [length, height, ease]. s = smooth roller, l = straight, k = takeoff, one even radius from the flat up to the lip,
-  // d = landing, a straight mellow slope with just the knuckle and the bottom rounded off.
-  // jump(height, gap) builds a takeoff with about 40 degrees at the lip, a deck, and a 27 degree landing where he comes down. A dip turns the deck into a gap.
-  const jump = (h, gap, dip) => [[1.4 * (h - 14), h, 'k'], ...(dip ? [[gap * .2, dip, 's'], [gap * .45, dip, 'l'], [gap * .35, h - 6, 's']] : [[gap, h - 6, 'l']]), [1.6 * (h - 20), 14, 'd']];
-  const FLAT = n => [n, 14, 'l'], ROLL = [[72, 50, 's'], [72, 14, 's']];
-  const SHAPE = {
-    all:   [[60,14,'s'],[75,54,'s'],[75,14,'s'],FLAT(20),...jump(86,122),FLAT(50),[70,48,'s'],[70,14,'s']],
-    pump:  [[75,62,'s'],[75,16,'s']],
-    jump:  [FLAT(60),...jump(92,112,48),FLAT(80),...jump(78,112)],
-    trail: [[130,-22,'s'],[88,34,'k'],[112,26,'l'],[118,-40,'d'],[80,18,'s'],[90,-34,'s']],
-    park:  [[70,50,'s'],[70,16,'s'],[70,50,'s'],[70,14,'s'],FLAT(25),...jump(74,110),FLAT(70),...jump(60,92),FLAT(60)],
-    course: [...ROLL,...ROLL,FLAT(45),...jump(74,100),FLAT(80),...ROLL,...ROLL,FLAT(50),...jump(92,108,48),FLAT(100),...jump(70,100),FLAT(80),...ROLL,...ROLL,...ROLL,FLAT(60),...jump(106,112,54),FLAT(120)],
-    race:  [FLAT(110),...jump(58,98),FLAT(40),...ROLL,...ROLL,FLAT(40),...jump(84,100,48),FLAT(40)]
-  };
-  const SMALL = {all: [FLAT(8),...jump(64,96),FLAT(30),[60,40,'s'],[60,14,'s']], jump: [FLAT(8),...jump(74,104),FLAT(40)], park: [[50,42,'s'],[50,14,'s'],...jump(56,86),FLAT(40)]};   // a phone is narrow, so one jump that fits
-  const LONG = 1.6;                                                      // stretches the shapes to suit a full-size bike
-  const ease = {l: t => t, s: t => (1 - Math.cos(Math.PI * t)) / 2, k: t => t * t, d: t => { const q = .2, m = 1 / (1 - q); return t < q ? m * t * t / 2 / q : t > 1 - q ? 1 - m * (1 - t) ** 2 / 2 / q : m * (t - q / 2); }};
+  const ease = {s: t => (1 - Math.cos(Math.PI * t)) / 2};
 
-  // A course: roll in off a tall start hill, ride the chosen shapes over and over, run out flat at the end
-  function course(k) {
-    const n = Math.ceil(L / STEP) + 2, out = new Array(n), seg = [[70, 190, 'l'], [150, 14, 's'], [60, 14, 'l']], end = (L - 14 * px()) / S / LONG, mix = SHAPE[k === 'all' ? 'course' : k];
-    let sum = 280; for (let i = 0; sum + mix[i % mix.length][0] < end; i++) { seg.push(mix[i % mix.length]); sum += mix[i % mix.length][0]; }
-    seg.push([90, 14, 's'], [1e6, 14, 'l']);
-    let i = 0, x0 = 0, from = 190;
-    for (let j = 0; j < n; j++) {
-      const x = j * STEP / S / LONG; while (x > x0 + seg[i][0]) { x0 += seg[i][0]; from = seg[i][1]; i++; }
-      out[j] = (from + (seg[i][1] - from) * ease[seg[i][2]]((x - x0) / seg[i][0]) + 34 + (k === 'trail' ? 40 : 0)) * S;
-    }
+  // ---- the lines, in metres. Everything is an arc or a long wave, so it flows:
+  // a lip is one even radius from the flat up to 50-odd degrees, a landing rolls over, drops and runs out through one long radius into the next.
+  const RUN = 260, GATE = 12.2, rad = d => d * Math.PI / 180;
+  const flow = {
+    flat: (y, n) => [[n, () => y]],
+    roll: (y, len, up, to = y) => [[len / 2, t => y + (up - y) * ease.s(t)], [len / 2, t => up + (to - up) * ease.s(t)]],
+    lip: (y, up, deg = 54) => { const R = (up - y) / (1 - Math.cos(rad(deg))), n = R * Math.sin(rad(deg)); return [[n, t => y + R - Math.sqrt(R * R - (t * n) ** 2)]]; },
+    gap: (y, len, dip, to = y) => [[len * .42, t => y + (dip - y) * ease.s(t)], [len * .16, () => dip], [len * .42, t => dip + (to - dip) * ease.s(t)]],
+    down: (y, to, deg = 44, over = 1.5, out = 5) => { const a = rad(deg), s = Math.sin(a), c = 1 - Math.cos(a), k = Math.min(1, (y - to) / ((over + out) * c)), r = over * k, R = out * k, mid = y - to - (r + R) * c, m = mid / Math.tan(a);
+      return [[r * s, t => y - r + Math.sqrt(r * r - (t * r * s) ** 2)], ...(m > .01 ? [[m, t => y - r * c - mid * t]] : []), [R * s, t => to + R - Math.sqrt(R * R - ((1 - t) * R * s) ** 2)]]; }
+  };
+  const table = (up, len, o = {}) => [['lip', up, o.lip], ['gap', len, o.dip ?? up * .46, o.to ?? up], ['down', o.end ?? 0, o.deg]], wave = (up, len, n = 1) => Array.from({length: n}, () => ['roll', len, up]), run = n => [['flat', n]];
+  const LINE = {
+    all:   [...wave(1.3, 9.5, 2), ...run(2), ...table(2.03, 4.7), ...run(3), ...wave(1.2, 9), ...run(1.5), ...table(2.49, 5.5), ...run(3.5), ...table(2.71, 5.9), ...run(2.5), ...wave(1.4, 10, 2), ...run(2), ...table(3.05, 6.8, {lip: 56}), ...run(4)],
+    pump:  [...wave(1.25, 8.6, 3), ...run(1.5), ...table(1.47, 3.4, {lip: 46, dip: .95, deg: 36}), ...run(2), ...wave(1.45, 10, 2)],
+    jump:  [...run(1), ...table(2.37, 5.3), ...run(3.5), ...table(2.82, 6.1), ...run(4), ...table(3.16, 7.0, {lip: 56}), ...run(3), ...wave(1.4, 10), ...run(1)],
+    trail: [...table(2.26, 4.9, {to: 2.9}), ...run(2.5), ...wave(1.5, 11), ...run(1), ...table(2.94, 6.6, {to: 2.3}), ...run(2.5), ...table(2.03, 4.9, {to: 2.7, lip: 53}), ...run(3)],
+    park:  [...wave(1.2, 9, 2), ...run(2), ...table(1.81, 4.5, {dip: 1.5}), ...run(3), ...table(2.37, 5.3, {dip: 1.9}), ...run(3)],
+    race:  [...wave(1.2, 8.4, 3), ...run(2), ...table(1.92, 4.7, {dip: 1.4, lip: 52}), ...run(3.5), ...table(2.49, 5.7), ...run(3), ...wave(1.4, 9.6, 2), ...run(1.5)]
+  };
+  // The opening screen shows one stretch of the same: waves under the menu on the left, the big jump out in the open on the right
+  const SHOW = {
+    all:   [...wave(1, 9.5), ...run(1.6), ...table(2.5, 5.6), ...run(2.5), ...wave(1.2, 9), ...run(1), ...table(2.2, 5)],
+    pump:  [...wave(1.1, 8.6), ...wave(1.5, 9.6, 6)],
+    jump:  [...run(3.2), ...table(1.3, 3.2, {lip: 46, deg: 38}), ...run(1.6), ...table(2.6, 5.4), ...run(3), ...table(2.4, 5.4)],
+    trail: [...run(1), ...wave(1.1, 9.5, 1), ...run(1), ...table(2, 5, {to: 2.6}), ...run(2), ...wave(1.5, 11), ...table(2.2, 5)],
+    park:  [...wave(1, 9), ...run(2), ...table(2.1, 5, {dip: 1.9}), ...run(3), ...table(1.6, 4.2, {dip: 1.5}), ...run(3)],
+    race:  [...wave(1, 9), ...run(1), ...table(2.2, 5), ...run(5.5), ...wave(1.2, 8.4, 3)]
+  };
+  const TIGHT = {                                                          // a phone is narrow, so one jump that fits
+    all: [...run(.9), ...table(2.1, 4.4), ...run(1), ...wave(1.1, 8)], pump: wave(1.2, 6.6, 3), jump: [...run(.7), ...table(2.4, 4.6), ...run(2)], trail: [...run(.7), ...table(1.8, 4.2, {to: 2.3}), ...run(2)],
+    park: [...run(.7), ...table(1.9, 4.6, {dip: 1.7}), ...run(2)], race: [...run(3.5), ...table(1.7, 3.8), ...run(2)]
+  };
+  // lay pieces end to end; `more` says when to stop
+  function pour(n, y, mix, more, lead = []) {
+    const out = new Array(n), seg = [], P = px(); let sum = 0;
+    const add = ([what, ...a]) => { for (const [len, f] of flow[what](y, ...a)) { seg.push([sum, len, f]); sum += len; y = f(1); } };
+    lead.forEach(add); for (let i = 0; more(sum, mix[i % mix.length][0]); i++) add(mix[i % mix.length]);
+    add(['flat', 1e4]);
+    for (let i = 0, j = 0; j < n; j++) { const x = j * STEP / P; while (x > seg[i][0] + seg[i][1]) i++; out[j] = (seg[i][2]((x - seg[i][0]) / seg[i][1]) + .65) * P; }
     return out;
   }
+  // The game's course: roll in off a tall start hill, ride the set over and over, run out flat at the end
+  const course = k => pour(Math.ceil(L / STEP) + 2, 4.2, LINE[k] || LINE.all, (sum, next) => sum + ({lip: 20, gap: 0, down: 0}[next] ?? 10) <= RUN - 15, [['flat', 2.2], ['down', 0, 40, 2.6, 6.5], ['flat', 3]]);
   function shape(k) {
     if (play) return course(k);
-    if (k === 'away') return new Array(Math.ceil(W / STEP) + 2).fill(base() - H - 60);
-    if (k === 'flat') return new Array(Math.ceil(W / STEP) + 2).fill(base() - Math.min(H, innerHeight) * .72);
-    const n = Math.ceil(W / STEP) + 2, out = new Array(n), seg = W < 700 && SMALL[k] ? SMALL[k] : SHAPE[k];
-    let i = 0, x0 = 0, from = k === 'race' ? 150 : 14, [len, to, e] = seg[0];
-    for (let j = 0; j < n; j++) {
-      const x = j * STEP / S;
-      while (x > x0 + len * LONG) { x0 += len * LONG; from = to; i = (i + 1) % seg.length; [len, to, e] = seg[i]; }
-      let y = from + (to - from) * ease[e]((x - x0) / len / LONG);
-      if (k === 'trail') y += 40 + 135 * (1 - x * S / W);
-      out[j] = (y + 34) * S;
-    }
-    return out;
+    const n = Math.ceil((W + 8 * px()) / STEP) + 2;                        // a little further than the screen, so he can see where he is landing
+    if (k === 'away') return new Array(n).fill(base() - H - 60);
+    if (k === 'flat') return new Array(n).fill(base() - Math.min(H, innerHeight) * .72);
+    return pour(n, 0, (W < 700 ? TIGHT : SHOW)[k], sum => sum < W / px() + 8);
   }
-  const base = () => H - (play ? Math.max(118, H * .3) : W < 700 ? 268 : W < 1000 ? 226 : 200);         // where the dirt line starts, measured from the top
+  const card = document.querySelector('.plate'); let under = 212;         // on a phone the dirt sits just above the info card
+  const base = () => H - (play ? H * (W < H ? .27 : .17) : W < 700 ? under + 78 : W < 1250 ? 176 : 138);         // where the dirt line starts, measured from the top
   const at = x => { const f = Math.max(0, Math.min(h.length - 1.001, x / STEP)), i = f | 0; return base() - (h[i] + (h[i + 1] - h[i]) * (f - i)); };
 
   // Bike measurements in screen pixels: px per metre, wheel radius, half the wheelbase
@@ -73,11 +82,11 @@ const Dirt = (() => {
   function size() {
     const b = cv.getBoundingClientRect(), w0 = W;
     if (!b.width) return;
-    W = b.width; H = b.height; dpr = Math.min(2, devicePixelRatio || 1);
+    W = b.width; H = b.height; if (!play) under = card.offsetHeight || under; dpr = Math.min(2, devicePixelRatio || 1);
     cv.width = W * dpr; cv.height = H * dpr;
-    const s0 = play && L ? S : 0; S = play ? Math.max(.62, Math.min(1.45, W / 1250, H / 520)) : Math.max(.82, Math.min(1.45, W / 1150));
+    const s0 = play && L ? S : 0; S = play ? Math.max(.42, Math.min(1.2, W / 1580, H / 700)) : W < 700 ? .43 : Math.max(.52, Math.min(.9, W / 2100));
     if (play) {                                                          // turning a phone keeps the course as built
-      if (!L) { L = 150 * px(); lay(kind); }
+      if (!L) { L = RUN * px(); lay(kind); }
       else if (s0 !== S) { const k = S / s0, old = goal; L *= k; goal = Array.from({length: Math.ceil(L / STEP) + 2}, (_, j) => { const f = Math.min(old.length - 1.001, j / k), i = f | 0; return (old[i] + (old[i + 1] - old[i]) * (f - i)) * k; }); h = goal.slice(); r.x *= k; r.y = rest(r.x)[0]; cam.x *= k; aim?.(k); }
     } else if (w0 !== W || !L) {
       L = W; goal = shape(kind); h = goal.slice(); edited = false; onEdit(false); r.x = W * (W < 1000 ? .3 : .52); [r.y, r.a] = rest(r.x); r.vy = 0; }
@@ -98,7 +107,7 @@ const Dirt = (() => {
   function rider() {                                                      // four poses side by side: tall, middle, low, Superman
     const i = art.crew; if (!i.complete || !i.naturalWidth) return;
     const f = r.fly / r.hang, n = r.air && (r.k ? r.k.sm > .5 : r.trick === 'super' && f > .22 && f < .82) ? 3 : Math.min(2, r.crouch * 3 | 0), q = i.naturalHeight, k = 3 * px();
-    c.save(); c.translate(r.x, r.y - (r.lift || 0)); c.rotate(r.a + (r.turn || 0)); c.drawImage(i, n * q, 0, q, q, -k / 2, -k * 2.07 / 3, k, k); c.restore();
+    c.save(); c.translate(r.x, r.y - (r.lift || 0)); c.rotate(r.a + (r.turn || 0)); if (r.yaw) { const f = Math.cos(r.yaw); c.scale(Math.abs(f) < .12 ? .12 : f, 1); } c.drawImage(i, n * q, 0, q, q, -k / 2, -k * 2.07 / 3, k, k); c.restore();
   }
   function draw(t) {
     if (skin) { skin(t); return; }
@@ -116,20 +125,28 @@ const Dirt = (() => {
     if (kind === 'race') {                                                 // race day in the simple drawing: course tape on stakes, a finish banner
       const y = x => at(Math.max(0, Math.min(L, x))), q = 2.4 * px(); c.fillStyle = '#d9cdb8'; for (let x = q / 2; x < L; x += q) c.fillRect(x, y(x) - 52 * S, 3 * S, 40 * S);
       c.beginPath(); for (let x = q / 2; x < L; x += q) c.lineTo(x, y(x) - 46 * S); c.strokeStyle = '#f4c257'; c.lineWidth = 9 * S; c.stroke(); c.setLineDash([14 * S, 46 * S]); c.strokeStyle = '#17110c'; c.stroke(); c.setLineDash([]);
-      for (const [x, t] of play ? [[6.1 * px(), 'START'], [L - 9 * px(), 'FINISH']] : [[W * .63, 'FINISH']]) { const g = y(x); c.fillStyle = '#5b5a58'; for (const k of [-112, 106]) c.fillRect(x + k * S, g - 200 * S, 6 * S, 190 * S); c.fillStyle = '#f4c257'; c.fillRect(x - 120 * S, g - 205 * S, 240 * S, 48 * S); c.fillStyle = '#17110c'; c.font = `900 ${36 * S}px Archivo, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, g - 180 * S); }
+      for (const [x, t] of play ? [[GATE * px(), 'START'], [L - 9 * px(), 'FINISH']] : [[W < 700 ? 1.95 * px() : W * .87, 'FINISH']]) { const g = y(x); c.fillStyle = '#5b5a58'; for (const k of [-112, 106]) c.fillRect(x + k * S, g - 200 * S, 6 * S, 190 * S); c.fillStyle = '#f4c257'; c.fillRect(x - 120 * S, g - 205 * S, 240 * S, 48 * S); c.fillStyle = '#17110c'; c.font = `900 ${36 * S}px Archivo, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, g - 180 * S); }
     }
     for (const p of puffs) { c.fillStyle = `rgba(206,164,112,${p.l * .4})`; c.beginPath(); c.arc(p.x, p.y, (1.3 - p.l) * 22 * S, 0, 7); c.fill(); }
     rider();
   }
 
+  // the next landing past a lip, a little way down its slope: across the gap, up to the crest, over the other side
+  function far(x) {
+    const P = px(), e = .25 * P; let rose = false;
+    for (let q = x + 1.2 * P; q < x + 15 * P; q += e) { const m = (at(q + e) - at(q)) / e; if (m < -.12) rose = true; else if (rose && m > .5) return q + .7 * P; }
+    return 0;
+  }
   function ride(dt) {
-    const v = (W < 700 ? 335 : 325) * S, G = 640 * S, x = r.x + v * dt, off = 1.3 * px();
+    // a steady roll that slows a little toward the tops; in the air he keeps whatever he left the lip with
+    const P = px(), G = 9 * P, sl = rest(r.x)[1], high0 = Math.max(0, (base() - r.y) / P - .9), v = r.air ? r.vx : Math.max(6.2, 7.4 - .6 * high0) * P * Math.cos(sl), x = r.x + v * dt, off = 1.3 * P;
     r.spin += v * dt / wr();
     if (x > W + off) { r.x = -off; log = []; [r.y, r.a] = rest(r.x); r.vy = 0; r.air = false; r.fly = 0; r.trick = ''; return; }
-    const [g1, slope] = rest(x), climb = Math.max(-1.2 * v, Math.min(1.5 * v, (g1 - rest(r.x)[0]) / dt));
+    const [g1, slope] = rest(x), climb = Math.max(-1.6 * v, Math.min(1.6 * v, (g1 - rest(r.x)[0]) / dt));
     // a takeoff that ends in a lip throws him: the climb drops away in an instant, where a roller eases off
     if (!r.air) { log.push([dt, climb]); let t = 0; for (const e of log) t += e[0]; while (t > .07) t -= log.shift()[0]; }
-    const best = Math.min(0, ...log.map(e => e[1])), lip = !r.air && best < -.4 * v && climb > .8 * best; if (lip) { r.vy = best * 1.32 - G * dt; log = []; }
+    const best = Math.min(0, ...log.map(e => e[1])), lip = !r.air && best < -.4 * v && climb > .8 * best; if (lip) {                                                                // aim for the far side of the gap, so he always comes down on the landing
+      const to = far(x), T = to ? (to - x) / v : 0, vy = to ? (rest(to)[0] - r.y) / T - G * T / 2 : 0; r.vx = v; r.vy = (to && vy < -2.5 * P && vy > -10.5 * P ? vy : best * 1.2) - G * dt; log = []; }
     r.vy += G * dt; let y = r.y + r.vy * dt;
     if (y >= g1 - (lip ? 0 : .5)) {
       if (r.air && r.vy > 130 * S) { r.thud = Math.min(1, r.vy / (420 * S)); for (let i = 0; i < 12; i++) puffs.push({x: x - wb() + Math.random() * 2 * wb(), y: at(x) - 2, l: 1, vx: v * .25 + (Math.random() - .5) * 90, z: Math.random() - .5}); }
@@ -171,7 +188,7 @@ const Dirt = (() => {
   // sculpting
   let grab = null;
   const push = e => {
-    const b = cv.getBoundingClientRect(), x = e.clientX - b.left + cam.x, y = e.clientY - b.top - cam.y, rad = 44 * S;
+    const b = cv.getBoundingClientRect(), x = e.clientX - b.left + cam.x, y = e.clientY - b.top - cam.y, rad = play ? .85 * px() : Math.max(32, 44 * S);
     const want = Math.max(10, Math.min(base() - 90, base() - y));
     for (let i = 0; i < h.length; i++) { const d = (i * STEP - x) / rad; if (Math.abs(d) < 3) { goal[i] += (want - goal[i]) * Math.exp(-d * d) * .5; h[i] = goal[i]; } }
     if (!edited) { edited = true; onEdit(true); }
@@ -186,7 +203,7 @@ const Dirt = (() => {
   cv.addEventListener('pointermove', e => { if (e.pointerId === grab) { push(e); } });
   for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { grab = null; });
 
-  const sizes = new ResizeObserver(size); sizes.observe(cv);
+  const sizes = new ResizeObserver(size); sizes.observe(cv); sizes.observe(card);
   const eyes = new IntersectionObserver(e => { seen = e[0].isIntersecting; last = performance.now(); go(); }); eyes.observe(cv);
   size(); go();
   const lay = k => { kind = k; goal = shape(k); h = goal.slice(); edited = false; onEdit(false); };
@@ -194,8 +211,8 @@ const Dirt = (() => {
   return {
     // for js/game.js
     enter(k, step, turned) { play = true; drive = step; aim = turned; cam.x = cam.y = 0; puffs = []; L = 0; kind = k; size(); if (kept?.k === k) { const f = S / kept.S; h = h.map((_, j) => { const q = Math.min(kept.h.length - 1.001, j / f), i = q | 0; return (kept.h[i] + (kept.h[i + 1] - kept.h[i]) * (q - i)) * f; }); goal = h.slice(); edited = true; onEdit(true); } go(); },
-    leave(k) { if (edited) kept = {k: kind, S, h: goal.slice()}; edited = false; onEdit(false); play = false; drive = null; aim = null; cam.x = cam.y = 0; puffs = []; r.k = null; r.turn = 0; r.crash = 0; r.air = false; kind = k; W = 0; L = 0; size(); go(); },
-    lay(k) { kept = null; lay(k); }, rest, at, hub, wr, wb, cam, grabbing: () => grab !== null, near,
+    leave(k) { if (edited) kept = {k: kind, S, h: goal.slice()}; edited = false; onEdit(false); play = false; drive = null; aim = null; cam.x = cam.y = 0; puffs = []; r.k = null; r.turn = 0; r.yaw = 0; r.man = 0; r.crash = 0; r.air = false; kind = k; W = 0; L = 0; size(); go(); },
+    lay(k) { kept = null; lay(k); }, gate: GATE, rest, at, far, hub, wr, wb, cam, grabbing: () => grab !== null, near,
     dust(x, n, v = 0) { for (let i = 0; i < n; i++) puffs.push({x: x + (Math.random() - .5) * 2 * wb(), y: at(x) - 2, l: 1, vx: v + (Math.random() - .5) * 90, z: Math.random() - .5}); },
     set(k, now) { pace = k === 'flat' ? 3 : kind === 'flat' ? 4 : 7; kind = k; goal = shape(k); if (now) { h = goal.slice(); r.x = W * (W < 1000 ? .1 : .5); [r.y, r.a] = rest(r.x); r.vy = 0; } edited = false; onEdit(false); go(); },
     onEdit(f) { onEdit = f; },

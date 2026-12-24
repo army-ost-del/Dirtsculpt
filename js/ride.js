@@ -117,9 +117,9 @@
       cam.position.set(W / px / 2, eye, D); const n = .5, f = D + 40, k = n / D;
       cam.projectionMatrix.makePerspective(-W / px / 2 * k, W / px / 2 * k, (H / px - eye) * k, -eye * k, n, f); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
       cam.updateMatrixWorld();
-      const back = 5.2, reach = 1 + (back + 1) / D, w = W / px, x0 = w / 2 - w / 2 * reach - .5, x1 = s.L / px - w / 2 + w / 2 * reach + .5, step = s.play ? small ? .16 : .13 : Math.max(.085, (x1 - x0) / 420), fine = s.play && small ? .2 : .12;
+      const back = 5.2, reach = 1 + (back + 1) / D, w = W / px, x0 = w / 2 - w / 2 * reach - .5, x1 = s.L / px - w / 2 + w / 2 * reach + .5, step = s.play ? small ? .2 : .15 : Math.max(.085, (x1 - x0) / 420), fine = s.play && small ? .2 : .12;
       xs.length = zs.length = 0; for (let x = x0; x <= x1 + step; x += step) xs.push(x);
-      for (let z = -back; z < -1.9; z += .22) zs.push(z); for (let z = -1.9; z < 2.6; z += fine) zs.push(z); for (let z = 2.6, d = .16; z < D * .55; z += d, d *= 1.07) zs.push(z);
+      for (let z = -back; z < -1.9; z += .22) zs.push(z); for (let z = -1.9; z < 2.6; z += fine) zs.push(z); for (let z = 2.6, d = .16; z < D * (s.play ? .72 : .6); z += d, d *= 1.07) zs.push(z);
       const nx = xs.length, nz = zs.length, idx = new Uint32Array((nx - 1) * (nz - 1) * 6); let q = 0;
       for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + nx; idx[q++] = a; idx[q++] = b; idx[q++] = a + 1; idx[q++] = a + 1; idx[q++] = b; idx[q++] = b + 1; }
       const g = new T.BufferGeometry(); g.setIndex(new T.BufferAttribute(idx, 1));
@@ -136,12 +136,12 @@
       // plant
       if (tufts) { scene.remove(tufts); tufts.dispose(); }
       let r = 5; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647; spots = [];
-      const bank = Math.min(s.play ? 1500 : 900, Math.round((x1 - x0) * 22)), verge = Math.min(s.play ? 1100 : 420, Math.round((x1 - x0) * 12));
+      const bank = Math.min(s.play ? small ? 1700 : 2800 : 900, Math.round((x1 - x0) * 22)), verge = Math.min(s.play ? small ? 1200 : 1900 : 420, Math.round((x1 - x0) * 12));
       for (let i = 0; i < bank; i++) { const x = x0 + rnd() * (x1 - x0), z = -back + .05 + Math.pow(rnd(), 1.7) * 2.5; if (noise(x * .8, z) > .24) spots.push([x, z, .45 + rnd() * rnd() * .95, rnd() * 6.28, 0]); }
       for (let i = 0; i < verge; i++) { const f = rnd() < .35, x = x0 + rnd() * (x1 - x0); spots.push([x, f ? 1.15 + rnd() * 1.6 : -.95 - rnd() * 1.9, .45 + rnd() * .5, rnd() * 6.28, 1]); }
       tufts = new T.InstancedMesh(blades, turf, spots.length); tufts.frustumCulled = false; tufts.receiveShadow = true; scene.add(tufts);
       // sun covers the whole strip
-      const C = sun.shadow.camera; C.left = -M.half * .86 - 1; C.right = -C.left; C.top = 7; C.bottom = -7; C.near = .5; C.far = 60 + w; C.updateProjectionMatrix();
+      const C = sun.shadow.camera; C.left = -M.half * .86 - 1; C.right = -C.left; C.top = s.play ? 10 : 7; C.bottom = -7; C.near = .5; C.far = 60 + w; C.updateProjectionMatrix();
       const d = Math.min(2, devicePixelRatio || 1, Math.sqrt(MOST / (W * H))) * quality; gl.setPixelRatio(d); gl.setSize(W, H, false);
     }
 
@@ -158,7 +158,7 @@
       // the ground beside the line: follows its low points, smoothly
       for (let i = edge(a0 - k - 1); i <= edge(b0 + k + 1); i++) { let m = 1e9; for (let j = -k; j <= k; j += 2) m = Math.min(m, lane[edge(i + j)]); mins[i] = m; }
       for (let i = a0; i <= b0; i++) { let run = 0; for (let j = -k; j <= k; j++) run += mins[edge(i + j)]; floor[i] = run / (2 * k + 1) - .06; }
-      const lift = (i, v) => { const a = lane[i], b = floor[i], d = Math.abs(a - b), t = smooth(0, .45 + d * 1.35, out[v]); return a + (b - a) * t + lump[v]; };
+      const lift = (i, v) => { const a = lane[i], b = floor[i], d = Math.abs(a - b), t = smooth(0, .45 + Math.min(d, .8) * 1.35 + Math.max(0, d - .8) * .45, out[v]); return a + (b - a) * t + lump[v]; };
       for (let j = 0; j < nz; j++) for (let i = a0, v = j * nx + a0; i <= b0; i++, v++) pos[v * 3 + 1] = lift(i, v);
       for (let j = 0; j < nz; j++) { const ja = Math.max(0, j - 1), jb = Math.min(nz - 1, j + 1), dz = zs[jb] - zs[ja];
         for (let i = a0, v = j * nx + a0; i <= b0; i++, v++) { const a = i ? i - 1 : 0, b = i < nx - 1 ? i + 1 : i, gx = (pos[(j * nx + b) * 3 + 1] - pos[(j * nx + a) * 3 + 1]) / (xs[b] - xs[a]), gz = (pos[(jb * nx + i) * 3 + 1] - pos[(ja * nx + i) * 3 + 1]) / dz, l = 1 / Math.hypot(gx, 1, gz);
@@ -171,7 +171,7 @@
       tufts.instanceMatrix.needsUpdate = true;
       // how high up the screen the hill and its grass reach, so the logo can hang in the sky above them
       if (s.play) {
-        const {eye, D} = M, up = (y, z) => H - (eye + (y - eye) * D / (D - z)) * px, from = s.W / px * .3, to = s.L / px - from; let top = H;          // the tall start hill never gets behind it
+        const {eye, D} = M, up = (y, z) => H - (eye + (y - eye) * D / (D - z)) * px, from = Math.max(11, s.W / px * .3), to = s.L / px - from; let top = H;          // the tall start hill never gets behind it
         for (let j = 0; j < nz && zs[j] < -2.4; j++) for (let i = 0; i < nx; i += 3) if (xs[i] > from && xs[i] < to) top = Math.min(top, up(pos[(j * nx + i) * 3 + 1], zs[j]));
         spots.forEach(([x, z, k, a, trail], q) => { if (trail || x < from || x > to) return; tufts.getMatrixAt(q, O.matrix); top = Math.min(top, up(O.matrix.elements[13] + k * .38, z)); });
         Dirt.hill = top;
@@ -243,10 +243,12 @@
         limp = null; s.r.rag = null; rig.userData.on = true;
         const {r, px} = s, c = r.crouch, e = r.air && r.trick && !r.k ? Math.sin(Math.PI * smooth(.06, .94, r.fly / r.hang)) : 0, t = r.trick, f = r.fly / r.hang;
         // how far into each trick he is, 0 to 1. The game holds them; on the page they are thrown to fit the jump
-        const held = r.air && !r.k ? smooth(.04, .34, f) * (1 - smooth(.66, .95, f)) : 0, {sm, nh, td, tb} = r.k || {sm: t === 'super' ? held : 0, nh: t === 'nohand' ? held : 0, td: t === 'tabletop' ? held : 0, tb: t === 'toboggan' ? held : 0}, mix = (a, b, q = sm) => a + (b - a) * q;
+        const held = r.air && !r.k ? smooth(.04, .34, f) * (1 - smooth(.66, .95, f)) : 0, {sm, nh, td, tb, bar = 0, whip = 0, bf = 0, nac = 0} = r.k || {sm: t === 'super' ? held : 0, nh: t === 'nohand' ? held : 0, td: t === 'tabletop' ? held : 0, tb: t === 'toboggan' ? held : 0}, mix = (a, b, q = sm) => a + (b - a) * q;
+        const spin1 = q => { q %= 1; return q * q * (3 - 2 * q) * .5 + q * .5; }, bell = q => q % 1 ? Math.min(1, Math.min(q % 1, 1 - q % 1) * 6) : 0, TAU = Math.PI * 2, ab = bell(bar), aw = bell(whip), af = bell(bf), loose = Math.max(nh, ab, af), kicks = Math.max(aw, af);     // spinning tricks: how far round, and how far off the bike
+        body.rotation.y = Math.PI / 2 + (r.yaw || 0); const fwd = Math.cos(r.yaw || 0);
         rig.position.set(r.x / px, (s.H - r.y + (r.lift || 0)) / px, 0); rig.rotation.set(0, 0, -r.a - (r.turn || 0));
         tilt.rotation.set(t === 'table' ? -1.0 * e : t === 'whip' ? -.25 * e : 0, t === 'whip' ? -.75 * e : t === 'table' ? .22 * e : 0, 0);
-        const steer = (t === 'bars' ? .8 * e : t === 'table' ? -.5 * e : t === 'whip' ? .5 * e : 0) + 1.6 * td + 1.35 * tb;
+        const steer = (t === 'bars' ? .8 * e : t === 'table' ? -.5 * e : t === 'whip' ? .5 * e : 0) + 1.6 * td + 1.35 * tb - .45 * nac + TAU * spin1(bar);
         fork.quaternion.copy(fork0).multiply(q1.setFromAxisAngle(steerAxis, steer));
         front.quaternion.copy(front0).multiply(q1.setFromAxisAngle(d.set(1, 0, 0), r.spin)); rear.quaternion.setFromAxisAngle(d.set(1, 0, 0), r.spin);
         for (const [o, p, q] of bind) { o.position.copy(p); o.quaternion.copy(q); }
@@ -254,31 +256,38 @@
         const roll = 1.2 * td, dip = .62 * tb;
         bike.rotation.set(dip, 0, roll);
         bike.position.set(.8 * Math.sin(1.25 * td), .03 * sm + (.62 * (1 - Math.cos(1.25)) + .15) * td + .34 * tb, .16 * sm - .10 * tb - .12 * td);
+        if (whip % 1) { const a = TAU * spin1(whip), axis = steerAxis.clone().applyQuaternion(fork0).normalize(), p0 = fork.position.clone().multiply(bike.scale), R = q1.setFromAxisAngle(axis, a).clone(); bike.quaternion.copy(R); bike.position.copy(p0).sub(p0.clone().applyQuaternion(R)); fork.quaternion.copy(fork0).multiply(q1.setFromAxisAngle(steerAxis, -a)); }       // the frame goes round, the bars stay in his hands
+        if (bf % 1) { const a = TAU * spin1(bf), p0 = V(0, .42, 0), R = q1.setFromAxisAngle(d.set(0, 0, 1), a).clone(); bike.quaternion.copy(R); bike.position.copy(p0).sub(p0.clone().applyQuaternion(R)); bike.position.y -= .34 * af; }
+        if (nac) { bike.rotation.y += .34 * nac; bike.rotation.z += .30 * nac; }
         rig.updateMatrixWorld(true);
         // hips: up and forward when he stands tall, back and down when he soaks up the dirt
-        const rise = Math.max(-.3, Math.min(.8, -Math.sin(r.a))) * (r.air && r.k ? .3 : 1), H0 = B.Hips;
+        const rise = Math.max(-.3, Math.min(.8, -Math.sin(r.a) * fwd)) * (r.air && r.k ? .3 : 1), H0 = B.Hips;
         let hipY = .99 - .27 * c, hipZ = -.20 - .16 * c + rise * .16, lean = .70 + .26 * c + rise * .45;
         // manual: hips back over the rear wheel, arms long
-        back += ((r.man || 0) - back) * .18; hipY = mix(hipY, .90 - .1 * c, back); hipZ = mix(hipZ, -.47, back); lean = mix(lean, .78, back);
+        back += ((r.man || 0) * fwd - back) * .18; const bk = Math.abs(back); hipY = mix(hipY, .90 - .1 * c, bk); hipZ = mix(hipZ, back > 0 ? -.47 : .06, bk); lean = mix(lean, back > 0 ? .78 : .62, bk);
+        hipY += .10 * kicks; hipY = mix(hipY, .94, nac); hipZ = mix(hipZ, -.22, nac);
         hipY = mix(mix(mix(hipY, .92, nh), .88, td), .92, tb); hipZ = mix(mix(hipZ, -.12, nh), -.50, tb); lean = mix(mix(lean, .55, nh), .95, tb);
         let y = mix(hipY, 1.0) + .10 * Math.sin(Math.PI * sm), z = mix(hipZ, -.42);
         H0.position.set(0, y / SC, z / SC); H0.updateMatrixWorld(true);
         pitch(H0, mix(lean * .5, 1.62)); pitch(B.Spine, mix(lean * .22, -.16)); pitch(B.Spine1, mix(lean * .2, -.11)); pitch(B.Spine2, mix(lean * .16, 0)); pitch(B.Neck, mix(-lean * .3, -.55)); pitch(B.Head, mix(-lean * .52, -.42) - .3 * nh);
         // whatever the bike does, his body goes with it far enough that the hands that should be holding on can
         const hold = [0, 1].map(i => { const k = i ? -1 : 1; return tb && i ? body.worldToLocal(bike.localToWorld(V(-.05, .66, -.22))).lerp(body.worldToLocal(fork.localToWorld(grip[i].clone())), 1 - tb) : body.worldToLocal(fork.localToWorld(grip[i].clone())).add(V(-k * .005, .040, -.052)); });
-        if (nh < .98) for (let n = 0; n < 4; n++) {
+        if (loose < .98) for (let n = 0; n < 4; n++) {
           const pull = V(); let far = 0;
           LIMB.forEach((m, i) => { const p1 = inBody(m.arm, V()), p2 = inBody(m.fore, V()), p3 = inBody(m.hand, V()), to = hold[i].clone().sub(p1), over = to.length() - (p1.distanceTo(p2) + p2.distanceTo(p3)) * .985; if (over > 0) { pull.addScaledVector(to.normalize(), over); far++; } });
           if (!far) break;
-          H0.position.addScaledVector(pull, (1 - nh) / SC / (far > 1 ? 1.4 : 1)); H0.updateMatrixWorld(true);
+          H0.position.addScaledVector(pull, (1 - loose) / SC / (far > 1 ? 1.4 : 1)); H0.updateMatrixWorld(true);
         }
         LIMB.forEach((m, i) => {
           const k = i ? -1 : 1, foot = inBody(pedal[i], V()); foot.x += k * .02; const ankle = foot.clone().add(V(0, .125, -.115));
           const toe = foot.clone().add(V(k * .015, .034, .03));
           if (sm) { const hip = inBody(m.up, V()), far = hip.clone().add(V(-k * .03, .05, -.70)); ankle.lerp(far, sm).y += .12 * Math.sin(Math.PI * sm); toe.lerp(far.add(V(0, -.05, -.13)), sm); }   // legs laid out straight behind
+          if (kicks) { const up = inBody(m.up, V()).add(V(k * .10, -.40, .20)); ankle.lerp(up, kicks); toe.lerp(up.clone().add(V(0, -.05, .15)), kicks); }                      // feet up out of the way
+          if (nac && i) { const over = V(.46, .62, -.52); ankle.lerp(over, nac).y += .28 * Math.sin(Math.PI * nac); toe.lerp(over.clone().add(V(.05, .05, .14)), nac); }                // the far leg comes over the back wheel to our side
           reach(m.up, m.leg, m.foot, ankle, V(k * .42, mix(.25, -1), mix(1, .1))); aim(m.foot, m.toe, toe);
           const g = body.worldToLocal(fork.localToWorld(grip[i].clone())), wrist = g.clone().add(V(-k * .005, .040, -.052)), palm = g.clone().add(V(-k * .005, .022, .045));
           if (nh) { const sh = inBody(m.arm, V()); wrist.lerp(sh.clone().add(V(k * .36, .10, -.20)), nh); palm.lerp(sh.add(V(k * .46, .14, -.24)), nh); }           // arms thrown wide
+          { const o = Math.max(ab, af); if (o) { const sh = inBody(m.arm, V()).add(V(k * .16, -.12, .34)); wrist.lerp(sh, o); palm.lerp(sh.clone().add(V(0, .02, .09)), o); } }       // hands clear while it goes round, then back on
           if (tb && i) { const seat = body.worldToLocal(bike.localToWorld(V(-.05, .66, -.22))); wrist.lerp(seat, tb); palm.lerp(seat.clone().add(V(.04, -.06, .05)), tb); }   // one hand back on the seat
           reach(m.arm, m.fore, m.hand, wrist, V(k * 1, mix(.35, -.2), -.35)); aim(m.hand, m.mid, palm);
           for (const f of m.fingers) f.rotateX(.95 * (1 - nh * .7));
@@ -292,7 +301,7 @@
     const flecks = Array.from({length: small ? 14 : 30}, () => { const m = new T.Sprite(new T.SpriteMaterial({map: soft, color: 0xffdc9a, transparent: true, depthWrite: false, opacity: .55})); scene.add(m); return m; });
 
     // ---- start and finish flags
-    const flags = [5.2, -9].map(at => {
+    const flags = [Dirt.gate, -9].map(at => {
       const k = document.createElement('canvas'); k.width = 96; k.height = 384; const x = k.getContext('2d'); x.fillStyle = '#f4c257'; x.fillRect(0, 0, 96, 384); x.fillStyle = '#17110c'; x.translate(48, 192); x.rotate(-Math.PI / 2); x.font = '800 50px Archivo, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(at < 0 ? 'FINISH' : 'DIRTSCULPT', 0, 4, 350);
       const map = new T.CanvasTexture(k); map.encoding = T.sRGBEncoding; const g = new T.Group(), pole = new T.Mesh(new T.CylinderGeometry(.022, .026, 3.1, 8), new T.MeshStandardMaterial({color: 0x2a2520, roughness: .5})), cloth = new T.Mesh(new T.PlaneGeometry(.56, 2.2), new T.MeshStandardMaterial({map, side: T.DoubleSide, roughness: .8}));
       pole.position.y = 1.5; cloth.geometry.translate(.29, 0, 0); cloth.position.y = 1.92; pole.castShadow = cloth.castShadow = true; g.add(pole, cloth); g.visible = false; scene.add(g); return [g, at];
@@ -337,10 +346,10 @@
         tapeG.setDrawRange(0, (n - 1) * 6); tapeG.attributes.position.needsUpdate = tapeG.attributes.uv.needsUpdate = true;
         for (let i = 0; i < 130; i++) { const x = x0 + i * gap; O.position.set(x, x <= x1 ? ground(x, Z) + .38 : -99, Z); O.rotation.set(0, 0, 0); O.scale.setScalar(1); O.updateMatrix(); stakes.setMatrixAt(i, O.matrix); } stakes.instanceMatrix.needsUpdate = true;
         // tops wide enough to carry a sign
-        const tops = [], st = xs[1] - xs[0]; let from = -1; for (let i = 1; i < xs.length - 1; i++) { const flat = lane[i] - floor[i] > .5 && Math.abs(lane[i + 1] - lane[i - 1]) / (2 * st) < .3 && xs[i] > (s.play ? 9 : s.W > 1000 ? W * .4 : .3) && xs[i] < (s.play ? L - 11 : W - .3); if (flat && from < 0) from = i; if (!flat && from >= 0) { const w = xs[i] - xs[from]; if (w > 1.15) tops.push([(xs[i] + xs[from]) / 2, Math.min(2.9, Math.max(1.9, w * 1.05))]); from = -1; } }
+        const tops = [], st = xs[1] - xs[0]; let from = -1; for (let i = 1; i < xs.length - 1; i++) { const flat = lane[i] - floor[i] > .5 && Math.abs(lane[i + 1] - lane[i - 1]) / (2 * st) < .3 && xs[i] > (s.play ? 15 : s.W > 1000 ? W * .4 : .3) && xs[i] < (s.play ? L - 11 : W - .3); if (flat && from < 0) from = i; if (!flat && from >= 0) { const w = xs[i] - xs[from]; if (w > 1.15) tops.push([(xs[i] + xs[from]) / 2, Math.min(2.9, Math.max(1.9, w * 1.05))]); from = -1; } }
         signs.forEach((m, q) => { const t = tops[q]; m.visible = !!t; if (!t) return; const a = m.geometry.attributes.position, [X, w] = t; let k = 0; for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++, k++) { const x = X + (i / NX - .5) * w, z = 1.38 + j / NZ * w * .30; a.setXYZ(k, x, ground(x, z) + .045, z); } a.needsUpdate = true; m.geometry.computeVertexNormals(); });
         arrows.forEach((g, q) => { const t = tops[q], x = t ? t[0] - 4.4 : 0; g.visible = !!t && x > (s.play ? 8 : .4); if (g.visible) g.position.set(x, ground(x, -1.95), -1.95); });
-        const a = s.play ? 6.1 : -99, b = s.play ? L - 9 : W * (W < 9 ? .56 : .63); start.position.set(a, Math.max(ground(a - 1.55, -1.9), ground(a + 1.55, -1.9)), -1.9); finish.position.set(b, Math.max(ground(b - 1.55, -1.9), ground(b + 1.55, -1.9)), -1.9); start.visible = !!s.play;
+        const a = s.play ? Dirt.gate : -99, b = s.play ? L - 9 : W < 16 ? 1.95 : W * .87; start.position.set(a, Math.max(ground(a - 1.55, -1.9), ground(a + 1.55, -1.9)), -1.9); finish.position.set(b, Math.max(ground(b - 1.55, -1.9), ground(b + 1.55, -1.9)), -1.9); start.visible = !!s.play;
       }
       let sum = null;
       return (s, dt, now) => {
