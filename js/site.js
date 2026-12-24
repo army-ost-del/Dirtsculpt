@@ -14,21 +14,21 @@
 
   /* The opening: three picks, then a setup menu that stays editable */
   const ASK = [
-    {key: 'who', q: 'Who are you building for?', list: {...WHO, '': 'Just looking around'},
-     name: 'Golden hour at Woodward', line: 'You’re flying over DirtSculpt’s new skills park lines at Woodward, Pennsylvania. Three quick picks shape the rest of this page around your project.'},
+    {key: 'who', q: 'Who are we sculpting for?', list: {...WHO, '': 'Just looking around'},
+     name: 'Golden hour at Woodward', line: 'You’re flying over DirtSculpt’s new skills park lines at Woodward, Pennsylvania. Three quick picks sculpt the rest of this page around your project.'},
     {key: 'terrain', q: 'What do you want to ride?', list: {pump: names.pump, jump: names.jump, trail: names.trail, park: names.park, race: names.race, all: 'A bit of everything'},
-     name: 'Pick your terrain', line: 'The dirt below takes the shape of whatever you point at.'},
+     name: 'Pick your terrain', line: 'The dirt below sculpts itself into whatever you point at.'},
     {key: 'near', q: 'Where’s the site?', list: {...AREA, '': 'Not sure yet'},
-     name: 'Almost there', line: 'Builds in the same area move to the front.'}
+     name: 'Almost there', line: 'Work in the same area move to the front.'}
   ];
   let at = 0;
   const plate = (n, l) => { $('tname').textContent = n; $('tline').textContent = l; };
   function step(i, focus) {
     at = i; const done = i >= ASK.length, a = ASK[i];
-    $('tgo').textContent = done ? 'See your builds' : 'Skip to the builds';
+    $('tgo').textContent = done ? 'See your matches' : 'Skip to the work';
     $('menu').classList.toggle('done', done); $('tplan').hidden = !done; $('hint').classList.toggle('gone', done); $('top3').innerHTML = '';
     if (done) {
-      $('menu').innerHTML = `<div id="ask">Your build</div>` + [['who', 'For', opts(WHO, 'Everyone')], ['terrain', 'Terrain', keys.map(k => `<option value="${k}">${names[k]}</option>`).join('')], ['near', 'Where', opts(AREA, 'Anywhere')]]
+      $('menu').innerHTML = `<div id="ask">Your sculpt</div>` + [['who', 'For', opts(WHO, 'Everyone')], ['terrain', 'Terrain', keys.map(k => `<option value="${k}">${names[k]}</option>`).join('')], ['near', 'Where', opts(AREA, 'Anywhere')]]
         .map(([k, l, o]) => `<div class="step set"><label for="s-${k}">${l}</label><button type="button" data-d="-1" aria-label="Previous">◀</button><select id="s-${k}" data-key="${k}">${o}</select><button type="button" data-d="1" aria-label="Next">▶</button></div>`).join('') + '<div class="mini"><button data-go="0">Start over</button></div>';
       for (const k in me) $('s-' + k).value = me[k];
       summary();
@@ -93,7 +93,7 @@
       <h3>${esc(b.n)}</h3><p>${esc(b.p)}${b.y ? ', ' + esc(b.y.charAt(0).toLowerCase() + b.y.slice(1)) : ''}</p>${why(b) ? `<p class="why">${why(b)}</p>` : ''}</button>`).join('');
     $('list').innerHTML = rest.map(b => `<li><b>${esc(b.n)}</b><i>${esc(b.y)}</i><span>${esc(b.p)}. ${esc(b.d)}.${(b.l || []).map(l => ` <a href="${esc(l[1])}">${esc(l[0])}</a>`).join('')}</span></li>`).join('');
     $('also').hidden = !rest.length; $('none').hidden = !!hit.length;
-    $('count').textContent = `${hit.length} of ${BUILDS.length} builds shown${me.who || me.near ? ', best matches first' : ''}`; $('over').hidden = !(me.who || me.near);
+    $('count').textContent = `${hit.length} of ${BUILDS.length} projects shown${me.who || me.near ? ', best matches first' : ''}`; $('over').hidden = !(me.who || me.near);
   }
   $('area').onchange = builds;
   $('clear').onclick = () => { $('area').value = ''; pick('all'); };
@@ -143,12 +143,12 @@
   const fields = ['p-j', 'p-s', 'p-n', 'p-l', 'p-m'], KEY = 'dirtsculpt-plan';
   function text() {
     const o = id => $(id).selectedOptions[0].text, v = id => $(id).value.trim();
-    return ['Hi Dave,', '', 'I’d like to talk about a build.', '', `Terrain: ${o('p-t')}`, `Who it’s for: ${o('p-w')}`, `The job: ${o('p-j')}`, `Timing: ${o('p-s')}`,
+    return ['Hi Dave,', '', 'I’d like to talk about sculpting something.', '', `Terrain: ${o('p-t')}`, `Who it’s for: ${o('p-w')}`, `The job: ${o('p-j')}`, `Timing: ${o('p-s')}`,
       (v('p-l') || me.near) && `Location: ${v('p-l') || AREA[me.near]}`, v('p-m') && `\n${v('p-m')}`, v('p-n') && `\n${v('p-n')}`].filter((x, i) => x || i < 4).join('\n');
   }
   function mail() {
     const t = text(); $('mail').textContent = t;
-    $('send').href = `mailto:dave@dirtsculpt.com?subject=${encodeURIComponent('Build inquiry: ' + $('p-t').selectedOptions[0].text)}&body=${encodeURIComponent(t)}`;
+    $('send').href = `mailto:dave@dirtsculpt.com?subject=${encodeURIComponent('Sculpting inquiry: ' + $('p-t').selectedOptions[0].text)}&body=${encodeURIComponent(t)}`;
   }
   try { const s = JSON.parse(localStorage.getItem(KEY)) || {}; for (const f of fields) if (s[f]) $(f).value = s[f]; } catch {}
   $('plan').addEventListener('input', () => { if ($('p-t').value !== me.terrain) pick($('p-t').value); if ($('p-w').value !== me.who) { me.who = $('p-w').value; apply(); if (at >= ASK.length) { $('s-who').value = me.who; summary(); } } mail(); try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(fields.map(f => [f, $(f).value])))); } catch {} });

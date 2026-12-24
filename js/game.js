@@ -1,8 +1,8 @@
 // The dirt game, full screen: ride Ekim down a long course you can reshape. Same buttons as Woodline:
-// A hops and throws the Superman in the air, Y no-hander, X turndown, B toboggan, lean back or forward to pump, manual and flip.
+// A hops and throws the Superman in the air, Y no-hander, X tabletop, B toboggan, lean back or forward to pump, manual and flip.
 (() => {
   const $ = id => document.getElementById(id), box = $('game'), hero = document.querySelector('.hero'), root = document.documentElement, PI = Math.PI;
-  const NAME = {sm: 'Superman', nh: 'No-hander', td: 'Turndown', tb: 'Toboggan'}, KEY = {sm: 'a', nh: 'y', td: 'x', tb: 'b'}, WORTH = {sm: 300, nh: 180, td: 240, tb: 220};
+  const NAME = {sm: 'Superman', nh: 'No-hander', td: 'Tabletop', tb: 'Toboggan'}, KEY = {sm: 'a', nh: 'y', td: 'x', tb: 'b'}, WORTH = {sm: 300, nh: 180, td: 240, tb: 220};
   const down = {}, pads = {}; let on = false, mode = 'ride', back = 'all', g = null, best = 0, popT = 0, tipT = 0, over = false;
   try { best = +localStorage.getItem('ds-best') || 0; } catch {}
   const norm = a => a - 2 * PI * Math.round(a / (2 * PI)), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -15,7 +15,7 @@
 
   function put(x, speed, fresh) {                                          // set him on his wheels at x
     const {r} = Dirt.now(), [y, a] = Dirt.rest(x);
-    Object.assign(r, {x, y, a, vy: 0, air: false, crouch: .4, fly: 0, hang: 1, trick: '', turn: 0, crash: 0, k: {sm: 0, nh: 0, td: 0, tb: 0}});
+    Object.assign(r, {x, y, a, vy: 0, air: false, crouch: .4, fly: 0, hang: 1, trick: '', turn: 0, crash: 0, rag: null, k: {sm: 0, nh: 0, td: 0, tb: 0}});
     if (fresh) { g = {score: 0, tricks: 0, crashes: 0, long: 0}; over = false; $('g-end').hidden = true; }
     Object.assign(g, {y, u: speed, vx: 0, w: 0, rot: 0, log: [], man: 0, manT: 0, tk: {}, wait: 0, safe: x}); score();
   }
@@ -23,7 +23,7 @@
   function land(s, sl) {
     const {r, px} = s, off = norm(r.a - sl), busy = Math.max(r.k.sm, r.k.nh * .8, r.k.td, r.k.tb);
     r.air = false; Dirt.dust(r.x, 8, g.vx * .2);
-    const loose = Math.abs(g.rot) < 1.2 && !held('back') && !held('front');      // hands off the lean, he rides out anything
+    const loose = Math.abs(g.rot) < 1.2 && (r.fly < .62 || !held('back') && !held('front'));      // hands off the lean, he rides out anything
     if (Math.abs(off) > (loose ? 1.6 : 1) || busy > .72) return crash(s, busy > .72 ? 'Still in the trick' : '');
     const flips = Math.round(Math.abs(g.rot) / (2 * PI)), names = [], c = Math.cos(sl), q = Math.sin(sl); let pts = 0;
     if (flips) { names.push((flips > 1 ? ['', '', 'Double ', 'Triple '][Math.min(3, flips)] : '') + (g.rot < 0 ? 'Backflip' : 'Frontflip')); pts += 500 * flips * flips; }
@@ -37,7 +37,9 @@
     g.u = clamp((g.vx * c + r.vy * q) / px, 1.6, 12) * (1 - .3 * Math.abs(off)) + (clean && names.length ? .8 : 0);
     r.thud = Math.min(1, r.vy / (5 * px)); r.a = norm(r.a); r.fly = 0; g.rot = 0; g.tk = {};
   }
-  function crash(s, why) { const {r} = s; r.crash = .001; g.crashes++; g.rot = 0; g.tk = {}; r.a = norm(r.a); Dirt.dust(r.x, 16, 40); pop(why || 'Crash', why ? 'Let go before you land' : 'Land with both wheels down', 1.4); }
+  function crash(s, why) {
+    const {r, px} = s, sl = Dirt.rest(r.x)[1], u = Math.max(2.5, (g.vx * Math.cos(sl) + r.vy * Math.sin(sl)) / px);           // he keeps the speed he came in with, along the dirt
+    r.hit = {vx: u * Math.cos(sl), vy: -u * Math.sin(sl), cause: why ? 'bail' : norm(r.a - sl) > 0 ? 'bars' : 'loop'}; r.rag = null; g.u = 0; r.crash = .001; g.crashes++; g.rot = 0; g.tk = {}; r.a = norm(r.a); Dirt.dust(r.x, 16, 40); pop(why || 'Crash', why ? 'Let go before you land' : 'Land with both wheels down', 1.4); }
 
   // is there an edge under him, or just a rounded roller?
   const lip = (x, px) => { const e = .15 * px; for (let q = x - e; q < x + .6 * px; q += e) if ((Dirt.at(q + e) - 2 * Dirt.at(q) + Dirt.at(q - e)) / e > .42) return true; return false; };
@@ -64,7 +66,12 @@
   function ride(s, dt) {
     const {r, px, L} = s, G = 9 * px, lean = (held('front') ? 1 : 0) - (held('back') ? 1 : 0);
     if (r.crash) {
-      r.crash += dt; const x = Math.min(L - 3 * px, r.x + Math.max(0, 1.6 - r.crash * 2.4) * px * dt), [y, a] = Dirt.rest(x);
+      r.crash += dt;
+      if (r.rag) {                                                                    // Woodline's ragdoll is playing (js/rag.js): follow him until he comes to rest
+        r.x = clamp(r.rag.x * px, 1.4 * px, L - 9 * px); if (r.rag.hit > 3 && !(g.puff > 0)) { Dirt.dust(r.x, 6 + r.rag.hit, 30); g.puff = .14; } g.puff -= dt;
+        if (r.rag.done || r.crash > 4 || r.crash > .9 && held('a') && g.fresh) { put(r.x, 4); g.wait = .5; } if (!held('a')) g.fresh = true; return;
+      }
+      const x = Math.min(L - 3 * px, r.x + Math.max(0, 1.6 - r.crash * 2.4) * px * dt), [y, a] = Dirt.rest(x);
       g.fall = r.y < y - 2 ? (g.fall || 0) + G * dt : 0; r.x = x; r.y = Math.min(y, r.y + g.fall * dt); r.a += norm(a - r.a) * Math.min(1, dt * 8);
       if (r.crash > 1.7 || (r.crash > .8 && held('a'))) { put(r.x, 3); g.wait = .4; }
       return;
@@ -97,8 +104,9 @@
       while (t < 2 && y < Dirt.at(x) - .25 * px) { t += .03; x += g.vx * .03; vy += G * .03; y += vy * .03; }                 // where he is going to come down
       if (mode === 'build') { if (r.fly < dt * 1.5) bot = t > .62 ? SHOW[turnNo++ % SHOW.length] : ''; else if (t < .34) bot = ''; }
       const near = norm(Dirt.rest(x)[1] - r.a), off = t > .45 ? norm(Math.atan2(r.vy, g.vx) * .7 - r.a) : near;
-      const w = lean ? lean * 8.4 : Math.abs(off) < 1.5 ? clamp(off * 7, -7, 7) : g.w;   // let go and he levels out by himself
-      g.w += (w - g.w) * Math.min(1, dt * (lean ? 9 : 14)); r.a += g.w * dt; g.rot += g.w * dt; r.y = g.y;
+      // a flip needs the height for it; off a roller or a hop, leaning only tips the bike
+      const spin = lean && (t + r.fly > .62 || Math.abs(g.rot) > 2), w = spin ? lean * 8.4 : lean ? clamp((off + lean * .3) * 7, -7, 7) : Math.abs(off) < 1.5 ? clamp(off * 7, -7, 7) : g.w;   // let go and he levels out by himself
+      g.w += (w - g.w) * Math.min(1, dt * (spin ? 9 : 14)); r.a += g.w * dt; g.rot += g.w * dt; r.y = g.y;
       r.crouch += ((lean ? .85 : .5) - r.crouch) * Math.min(1, dt * 7);
       if (g.y >= y1) { g.y = r.y = y1; land(s, sl); }
     }
@@ -113,13 +121,13 @@
     e.querySelector('p').textContent = `${n.toLocaleString('en-US')} points, ${g.tricks} trick${g.tricks === 1 ? '' : 's'}, longest air ${g.long.toFixed(1)} seconds`; score(); e.hidden = false; $('g-again').focus({preventScroll: true});
   }
 
-  function turn(m, focus) {
+  function turn(m) {
     mode = m; for (const k in down) down[k] = false; const s = Dirt.now();
     $('g-ride').setAttribute('aria-pressed', m === 'ride'); $('g-build').setAttribute('aria-pressed', m === 'build');
     box.querySelectorAll('.ridebar').forEach(e => { e.hidden = m !== 'ride'; }); box.querySelectorAll('.buildbar').forEach(e => { e.hidden = m !== 'build'; });
     $('g-end').hidden = true; $('g-pop').classList.remove('on');
     bot = ''; const seen = s.r.x > s.cam.x && s.r.x < s.cam.x + s.W && !s.r.crash;
-    if (m === 'build') { if (over) put(s.cam.x + 1.4 * s.px, 5.6, true); tip('Drag the dirt while Ekim rides it. Drag the sky or use the arrows to move along the course.', 6); }
+    if (m === 'build') { if (over) put(s.cam.x + 1.4 * s.px, 5.6, true); tip('Drag to sculpt while Ekim rides it. Drag the sky or use the arrows to move along the course.', 6); }
     else { if (over || !seen) { const x = clamp(s.cam.x + s.W * .16, 1.4 * s.px, s.L - 16 * s.px); put(x, x < 4 * s.px ? 1.6 : 5.6, over); } tip('ontouchstart' in window ? 'A hops, then hold it in the air for the Superman. Arrows lean and flip. Let go to land.' : 'Arrows lean and flip. Z or Space hops and throws the Superman. X, C and V are the other tricks.', 7); }
   }
   const top = () => { const s = Dirt.now(); s.cam.x = s.cam.y = 0; put(1.4 * s.px, 1.6, true); };

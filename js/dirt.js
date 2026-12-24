@@ -7,7 +7,7 @@ const Dirt = (() => {
   let W = 0, H = 0, S = 1, dpr = 1, h = [], goal = [], kind = 'all', edited = false, onEdit = () => {}, seen = true, last = 0, raf = 0, pace = 7;
   let puffs = [], motes = [];
   const r = {x: 0, y: 0, vy: 0, air: false, a: 0, crouch: 0, spin: 0, fly: 0, hang: 1, trick: ''};
-  const TRICKS = ['table', 'whip', 'bars'], BIG = ['super', 'nohand', 'super', 'toboggan', 'super', 'flip', 'super', 'turndown']; let turn = 0, big = 0, skin = null, log = [];
+  const TRICKS = ['table', 'whip', 'bars'], BIG = ['super', 'nohand', 'super', 'toboggan', 'super', 'flip', 'super', 'tabletop']; let turn = 0, big = 0, skin = null, log = [];
   const showy = T => { const t = BIG[big++ % BIG.length]; return t === 'flip' && T < .7 ? 'nohand' : t; };
   // The full-screen game (js/game.js) stretches the line into a long course and looks at it through a moving camera
   let L = 0, play = false, drive = null, aim = null; const cam = {x: 0, y: 0};
@@ -97,7 +97,7 @@ const Dirt = (() => {
   function rider() {                                                      // four poses side by side: tall, middle, low, Superman
     const i = art.crew; if (!i.complete || !i.naturalWidth) return;
     const f = r.fly / r.hang, n = r.air && (r.k ? r.k.sm > .5 : r.trick === 'super' && f > .22 && f < .82) ? 3 : Math.min(2, r.crouch * 3 | 0), q = i.naturalHeight, k = 3 * px();
-    c.save(); c.translate(r.x, r.y); c.rotate(r.a + (r.turn || 0)); c.drawImage(i, n * q, 0, q, q, -k / 2, -k * 2.07 / 3, k, k); c.restore();
+    c.save(); c.translate(r.x, r.y - (r.lift || 0)); c.rotate(r.a + (r.turn || 0)); c.drawImage(i, n * q, 0, q, q, -k / 2, -k * 2.07 / 3, k, k); c.restore();
   }
   function draw(t) {
     if (skin) { skin(t); return; }
@@ -144,10 +144,18 @@ const Dirt = (() => {
     r.crouch += (cr - r.crouch) * Math.min(1, dt * 9);
   }
 
+  // Keep the tyres on the dirt: how deep the lower one would sit with the frame where it is (negative, how far clear of it)
+  const dig = () => { const a = r.a + (r.turn || 0), c = wb() * Math.cos(a), s = wb() * Math.sin(a); return Math.max(r.y - s - hub(r.x - c), r.y + s - hub(r.x + c)); };
+  function seat(dt) {
+    if (r.crash || !h.length) { r.lift = 0; return; }
+    const d = dig(); r.lift = r.air ? Math.max(0, d, (r.lift || 0) * Math.exp(-14 * dt)) : Math.max(-.3 * px(), d);
+  }
+
   function tick(ms) {
     raf = 0; const dt = Math.min(.034, (ms - last) / 1000 || 0); last = ms;
     for (let i = 0; i < h.length; i++) h[i] += (goal[i] - h[i]) * Math.min(1, dt * pace);
     if (drive) drive(dt); else if (!still.matches) { ride(dt / 2); ride(dt / 2); } else [r.y, r.a] = rest(r.x);
+    seat(dt);
     puffs = puffs.filter(p => (p.l -= dt * 1.7) > 0); for (const p of puffs) p.x += p.vx * dt;
     draw(still.matches && !play ? 0 : ms / 1000);
     go();

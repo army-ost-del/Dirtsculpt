@@ -203,43 +203,73 @@
         const x = (l1 * l1 - l2 * l2 + len * len) / (2 * len), y = Math.sqrt(Math.max(0, l1 * l1 - x * x)), n = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
         aim(o1, o2, p1.clone().addScaledVector(dir, x).addScaledVector(n, y)); aim(o2, o3, p1.addScaledVector(dir, len));
       };
-      const TUCK = Math.PI * 2;
+      // ---- crashing: Woodline's ragdoll takes over from whatever pose he was in
+      const height = (X, Z) => { const step = xs[1] - xs[0], u = Math.max(0, Math.min(xs.length - 1.001, (X - xs[0]) / step)), i = u | 0; let j = 0; while (j < zs.length - 2 && zs[j + 1] < Z) j++; const g = Math.max(0, Math.min(1, (Z - zs[j]) / (zs[j + 1] - zs[j]))), n = M.nx, at = q => { const o = (q * n + i) * 3 + 1; return M.pos[o] + (M.pos[o + 3] - M.pos[o]) * (u - i); }; return at(j) * (1 - g) + at(j + 1) * g; };
+      const rag = RAGDOLL(T, height), P = rag.x; let limp = null;
+      const world = o => o.getWorldPosition(V()), frameOf = (up, side) => { const Y = up.clone().normalize(), X = side.clone().addScaledVector(Y, -side.dot(Y)).normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, X.clone().cross(Y))); };
+      const chest = p => frameOf(p[2].clone().add(p[3]).multiplyScalar(.5).sub(p[0]), p[2].clone().sub(p[3])), frame = p => frameOf(p[15].clone().sub(p[16]), p[17].clone().sub(p[18]));
+      function fall(s) {
+        const {r} = s, [l, k] = LIMB, pts = [B.Hips, B.Hips, l.arm, k.arm, l.up, k.up, B.Head, l.fore, k.fore, l.hand, k.hand, l.leg, k.leg, l.foot, k.foot, front, rear].map(world);
+        pts.push(...grip.map(q => fork.localToWorld(q.clone())), pedal.map(world).reduce((m, o) => m.add(o)).multiplyScalar(.5), bike.localToWorld(V(0, .66, -.22)));
+        limp = {t: r.crash, bones: bind.map(([o]) => [o, o.position.clone(), o.quaternion.clone()]), mid: pts[15].clone().add(pts[16]).multiplyScalar(.5), bikeAt: world(bike), bikeQ: bike.getWorldQuaternion(new T.Quaternion())};
+        const hit = r.hit || {vx: 4, vy: 0, cause: 'bail'}; rag.begin(pts, hit.vx, hit.vy, hit.cause); limp.chest = chest(P).invert(); limp.frame = frame(P).invert(); limp.rigQ = body.getWorldQuaternion(new T.Quaternion());
+      }
+      function tumble(s) {
+        const {r} = s; if (!limp || r.crash < limp.t) fall(s);
+        const got = rag.step(r.crash - limp.t); limp.t = r.crash;
+        r.rag = {x: P[0].x, hit: got.hit, done: got.done};
+        rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); tilt.rotation.set(0, 0, 0); rig.updateMatrixWorld(true);
+        // the bike goes with its six points
+        const back = body.getWorldQuaternion(new T.Quaternion()).invert(), turn = frame(P).multiply(limp.frame), mid = P[15].clone().add(P[16]).multiplyScalar(.5);
+        bike.quaternion.copy(back).multiply(turn).multiply(limp.bikeQ); bike.position.copy(body.worldToLocal(limp.bikeAt.clone().sub(limp.mid).applyQuaternion(turn).add(mid))); bike.updateMatrixWorld(true);
+        const roll = (rag.v[15].x * (P[15].x - P[16].x) + rag.v[15].y * (P[15].y - P[16].y)) / .954; r.spin += roll / .256 * .016; front.quaternion.copy(front0).multiply(q1.setFromAxisAngle(d.set(1, 0, 0), r.spin)); rear.quaternion.setFromAxisAngle(d.set(1, 0, 0), r.spin);
+        // Ekim: chest and hips from the rigid points, then the neck, elbows, hands, knees and feet
+        for (const [o, p, q] of limp.bones) { o.position.copy(p); o.quaternion.copy(q); } body.updateMatrixWorld(true);
+        const Q = back.clone().multiply(chest(P)).multiply(limp.chest).multiply(limp.rigQ), at = i => body.worldToLocal(P[i].clone());
+        B.Hips.position.copy(at(0)).divideScalar(SC); B.Hips.updateMatrixWorld(true); twist(B.Hips, Q);
+        const neck = at(6), n0 = inBody(B.Neck, V()), h0 = inBody(B.Head, V()).sub(n0).normalize(), h1 = neck.sub(n0).normalize(), nod = new T.Quaternion().setFromUnitVectors(h0, h1), ang = 2 * Math.acos(Math.min(1, Math.abs(nod.w))); if (ang > .8) nod.slerp(new T.Quaternion(), 1 - .8 / ang); twist(B.Neck, nod);
+        LIMB.forEach((m, i) => { aim(m.arm, m.fore, at(7 + i)); aim(m.fore, m.hand, at(9 + i)); aim(m.up, m.leg, at(11 + i)); aim(m.leg, m.foot, at(13 + i)); });
+      }
       return s => {
+        if (s.r.crash && s.r.k && rig.userData.on) return tumble(s);
+        limp = null; s.r.rag = null; rig.userData.on = true;
         const {r, px} = s, c = r.crouch, e = r.air && r.trick && !r.k ? Math.sin(Math.PI * smooth(.06, .94, r.fly / r.hang)) : 0, t = r.trick, f = r.fly / r.hang;
         // how far into each trick he is, 0 to 1. The game holds them; on the page they are thrown to fit the jump
-        const held = r.air && !r.k ? smooth(.04, .34, f) * (1 - smooth(.66, .95, f)) : 0, {sm, nh, td, tb} = r.k || {sm: t === 'super' ? held : 0, nh: t === 'nohand' ? held : 0, td: t === 'turndown' ? held : 0, tb: t === 'toboggan' ? held : 0}, down = r.crash || 0, mix = (a, b, q = sm) => a + (b - a) * q;
-        rig.position.set(r.x / px, (s.H - r.y) / px, 0); rig.rotation.set(0, 0, -r.a - (r.turn || 0));
+        const held = r.air && !r.k ? smooth(.04, .34, f) * (1 - smooth(.66, .95, f)) : 0, {sm, nh, td, tb} = r.k || {sm: t === 'super' ? held : 0, nh: t === 'nohand' ? held : 0, td: t === 'tabletop' ? held : 0, tb: t === 'toboggan' ? held : 0}, mix = (a, b, q = sm) => a + (b - a) * q;
+        rig.position.set(r.x / px, (s.H - r.y + (r.lift || 0)) / px, 0); rig.rotation.set(0, 0, -r.a - (r.turn || 0));
         tilt.rotation.set(t === 'table' ? -1.0 * e : t === 'whip' ? -.25 * e : 0, t === 'whip' ? -.75 * e : t === 'table' ? .22 * e : 0, 0);
-        const steer = (t === 'bars' ? .8 * e : t === 'table' ? -.5 * e : t === 'whip' ? .5 * e : 0) + 2.3 * td - 1.35 * tb;
+        const steer = (t === 'bars' ? .8 * e : t === 'table' ? -.5 * e : t === 'whip' ? .5 * e : 0) + 1.6 * td + 1.35 * tb;
         fork.quaternion.copy(fork0).multiply(q1.setFromAxisAngle(steerAxis, steer));
         front.quaternion.copy(front0).multiply(q1.setFromAxisAngle(d.set(1, 0, 0), r.spin)); rear.quaternion.setFromAxisAngle(d.set(1, 0, 0), r.spin);
         for (const [o, p, q] of bind) { o.position.copy(p); o.quaternion.copy(q); }
-        // the bike under him. Superman: pushed out ahead. Turndown: laid flat beside him. Toboggan: nose dipped. Crash: dropped on its side
-        const roll = 1.15 * td - 1.42 * smooth(0, .3, down), dip = .62 * tb;
+        // the bike under him. Superman: pushed out ahead. Tabletop: laid flat beside him. Toboggan: nose dipped.
+        const roll = 1.2 * td, dip = .62 * tb;
         bike.rotation.set(dip, 0, roll);
-        bike.position.set(.62 * Math.sin(1.15 * td), .03 * sm + .62 * (1 - Math.cos(1.15 * td)) - .05 * td + .34 * tb, .16 * sm - .10 * tb);
+        bike.position.set(.8 * Math.sin(1.25 * td), .03 * sm + (.62 * (1 - Math.cos(1.25)) + .15) * td + .34 * tb, .16 * sm - .10 * tb - .12 * td);
         rig.updateMatrixWorld(true);
         // hips: up and forward when he stands tall, back and down when he soaks up the dirt
         const rise = Math.max(-.3, Math.min(.8, -Math.sin(r.a))) * (r.air && r.k ? .3 : 1), H0 = B.Hips;
         let hipY = .99 - .27 * c, hipZ = -.20 - .16 * c + rise * .16, lean = .70 + .26 * c + rise * .45;
         hipY = mix(mix(mix(hipY, .92, nh), .88, td), .92, tb); hipZ = mix(mix(hipZ, -.12, nh), -.50, tb); lean = mix(mix(lean, .55, nh), .95, tb);
-        let y = mix(hipY, 1.0) + .10 * Math.sin(Math.PI * sm), z = mix(hipZ, -.42), over = 0;
-        if (down) { const q = smooth(0, .75, down); y = mix(y, .34, smooth(0, .4, down)) + .25 * Math.sin(Math.PI * Math.min(1, down / .4)); z += 2.1 * (1 - (1 - q) ** 2); over = TUCK * q; lean = 1.5;
-          const n = Math.cos(r.a), g = s.h[Math.max(0, Math.min(s.h.length - 1, Math.round((r.x / px + z * n) * px / s.STEP)))] || 0;           // he rolls along the ground, not along the bike
-          y += smooth(0, .3, down) * ((s.H - s.base + g - s.H + r.y) / px + .256 + Math.sin(r.a) * z) / Math.max(.5, n); }
+        let y = mix(hipY, 1.0) + .10 * Math.sin(Math.PI * sm), z = mix(hipZ, -.42);
         H0.position.set(0, y / SC, z / SC); H0.updateMatrixWorld(true);
-        pitch(H0, mix(lean * .5, 1.62) + over); pitch(B.Spine, mix(lean * .22, -.16)); pitch(B.Spine1, mix(lean * .2, -.11)); pitch(B.Spine2, mix(lean * .16, 0)); pitch(B.Neck, mix(-lean * .3, -.55)); pitch(B.Head, mix(-lean * .52, -.42) - .3 * nh);
-        const curl = (x, up, fwd) => { const a = over + .75, C = Math.cos(a), N = Math.sin(a); return V(x, y + up * C - fwd * N, z + up * N + fwd * C); };   // a point on his tucked, rolling body
+        pitch(H0, mix(lean * .5, 1.62)); pitch(B.Spine, mix(lean * .22, -.16)); pitch(B.Spine1, mix(lean * .2, -.11)); pitch(B.Spine2, mix(lean * .16, 0)); pitch(B.Neck, mix(-lean * .3, -.55)); pitch(B.Head, mix(-lean * .52, -.42) - .3 * nh);
+        // whatever the bike does, his body goes with it far enough that the hands that should be holding on can
+        const hold = [0, 1].map(i => { const k = i ? -1 : 1; return tb && i ? body.worldToLocal(bike.localToWorld(V(-.05, .66, -.22))).lerp(body.worldToLocal(fork.localToWorld(grip[i].clone())), 1 - tb) : body.worldToLocal(fork.localToWorld(grip[i].clone())).add(V(-k * .005, .040, -.052)); });
+        if (nh < .98) for (let n = 0; n < 4; n++) {
+          const pull = V(); let far = 0;
+          LIMB.forEach((m, i) => { const p1 = inBody(m.arm, V()), p2 = inBody(m.fore, V()), p3 = inBody(m.hand, V()), to = hold[i].clone().sub(p1), over = to.length() - (p1.distanceTo(p2) + p2.distanceTo(p3)) * .985; if (over > 0) { pull.addScaledVector(to.normalize(), over); far++; } });
+          if (!far) break;
+          H0.position.addScaledVector(pull, (1 - nh) / SC / (far > 1 ? 1.4 : 1)); H0.updateMatrixWorld(true);
+        }
         LIMB.forEach((m, i) => {
           const k = i ? -1 : 1, foot = inBody(pedal[i], V()); foot.x += k * .02; const ankle = foot.clone().add(V(0, .125, -.115));
           const toe = foot.clone().add(V(k * .015, .034, .03));
           if (sm) { const hip = inBody(m.up, V()), far = hip.clone().add(V(-k * .03, .05, -.70)); ankle.lerp(far, sm).y += .12 * Math.sin(Math.PI * sm); toe.lerp(far.add(V(0, -.05, -.13)), sm); }   // legs laid out straight behind
-          if (down) { const q = smooth(0, .22, down); ankle.lerp(curl(k * .12, -.20, .34), q); toe.lerp(curl(k * .13, -.30, .46), q); }
           reach(m.up, m.leg, m.foot, ankle, V(k * .42, mix(.25, -1), mix(1, .1))); aim(m.foot, m.toe, toe);
           const g = body.worldToLocal(fork.localToWorld(grip[i].clone())), wrist = g.clone().add(V(-k * .005, .040, -.052)), palm = g.clone().add(V(-k * .005, .022, .045));
           if (nh) { const sh = inBody(m.arm, V()); wrist.lerp(sh.clone().add(V(k * .36, .10, -.20)), nh); palm.lerp(sh.add(V(k * .46, .14, -.24)), nh); }           // arms thrown wide
           if (tb && i) { const seat = body.worldToLocal(bike.localToWorld(V(-.05, .66, -.22))); wrist.lerp(seat, tb); palm.lerp(seat.clone().add(V(.04, -.06, .05)), tb); }   // one hand back on the seat
-          if (down) { const q = smooth(0, .22, down); wrist.lerp(curl(k * .14, .06, .40), q); palm.lerp(curl(k * .06, .10, .46), q); }
           reach(m.arm, m.fore, m.hand, wrist, V(k * 1, mix(.35, -.2), -.35)); aim(m.hand, m.mid, palm);
           for (const f of m.fingers) f.rotateX(.95 * (1 - nh * .7));
         });
