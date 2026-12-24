@@ -85,6 +85,7 @@ const Dirt = (() => {
     draw(0);
   }
 
+  let soil = 'clay';
   // ---- the flat drawing
   const pic = src => { const i = new Image(); i.src = src; return i; }, fill = {};
   const art = {dirt: pic('img/dirt/flat.webp'), grass: pic('img/dirt/grass.webp'), crew: pic('models/ekim-flat.webp')};
@@ -104,7 +105,7 @@ const Dirt = (() => {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.translate(-cam.x, cam.y);
     const wild = kind === 'trail';
     trace(-30 * S, .72); c.fillStyle = paper('grass', '#5d6b2e'); c.fill(); c.fillStyle = 'rgba(70,52,10,.38)'; c.fill();
-    trace(0, 1); c.fillStyle = wild ? paper('grass', '#5d6b2e') : paper('dirt', '#b3743c'); c.fill(); if (wild) { c.fillStyle = 'rgba(70,52,10,.3)'; c.fill(); }
+    trace(0, 1); c.fillStyle = wild ? paper('grass', '#5d6b2e') : paper('dirt', '#b3743c'); c.fill(); if (!wild && soil !== 'clay') { c.globalAlpha = .62; c.fillStyle = DIRT[soil].chip; c.fill(); c.globalAlpha = 1; } if (wild) { c.fillStyle = 'rgba(70,52,10,.3)'; c.fill(); }
     // low sun from the left: slopes that face away fall into shade
     c.save(); c.clip();
     for (let i = Math.max(0, cam.x / STEP - 3 | 0), to = Math.min(h.length - 3, (cam.x + W) / STEP + 3); i < to; i += 3) { const d = (h[i + 3] - h[i]) / (3 * STEP), y = base() - Math.max(h[i], h[i + 3]); c.fillStyle = d < 0 ? `rgba(60,26,6,${Math.min(.55, -d * .5)})` : `rgba(255,214,150,${Math.min(.22, d * .2)})`; c.fillRect(i * STEP, y - 2, 3 * STEP + .5, 150 * S); }
@@ -112,6 +113,11 @@ const Dirt = (() => {
     c.lineJoin = 'round';
     const line = (off, w, col) => { c.beginPath(); for (let i = 0; i < h.length; i++) c.lineTo(i * STEP, base() - h[i] + off); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
     if (kind === 'pump') line(11 * S, 22 * S, '#2f2e30'); else { if (wild) line(12 * S, 24 * S, paper('dirt', '#b3743c')); for (const o of [6, 10, 17, 23]) line(o * S, 1.3, 'rgba(70,34,10,.5)'); }
+    if (kind === 'race') {                                                 // race day in the simple drawing: course tape on stakes, a finish banner
+      const y = x => at(Math.max(0, Math.min(L, x))), q = 2.4 * px(); c.fillStyle = '#d9cdb8'; for (let x = q / 2; x < L; x += q) c.fillRect(x, y(x) - 52 * S, 3 * S, 40 * S);
+      c.beginPath(); for (let x = q / 2; x < L; x += q) c.lineTo(x, y(x) - 46 * S); c.strokeStyle = '#f4c257'; c.lineWidth = 9 * S; c.stroke(); c.setLineDash([14 * S, 46 * S]); c.strokeStyle = '#17110c'; c.stroke(); c.setLineDash([]);
+      for (const [x, t] of play ? [[6.1 * px(), 'START'], [L - 9 * px(), 'FINISH']] : [[W * .63, 'FINISH']]) { const g = y(x); c.fillStyle = '#5b5a58'; for (const k of [-112, 106]) c.fillRect(x + k * S, g - 200 * S, 6 * S, 190 * S); c.fillStyle = '#f4c257'; c.fillRect(x - 120 * S, g - 205 * S, 240 * S, 48 * S); c.fillStyle = '#17110c'; c.font = `900 ${36 * S}px Archivo, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, g - 180 * S); }
+    }
     for (const p of puffs) { c.fillStyle = `rgba(206,164,112,${p.l * .4})`; c.beginPath(); c.arc(p.x, p.y, (1.3 - p.l) * 22 * S, 0, 7); c.fill(); }
     rider();
   }
@@ -193,8 +199,9 @@ const Dirt = (() => {
     dust(x, n, v = 0) { for (let i = 0; i < n; i++) puffs.push({x: x + (Math.random() - .5) * 2 * wb(), y: at(x) - 2, l: 1, vx: v + (Math.random() - .5) * 90, z: Math.random() - .5}); },
     set(k, now) { pace = k === 'flat' ? 3 : kind === 'flat' ? 4 : 7; kind = k; goal = shape(k); if (now) { h = goal.slice(); r.x = W * (W < 1000 ? .1 : .5); [r.y, r.a] = rest(r.x); r.vy = 0; } edited = false; onEdit(false); go(); },
     onEdit(f) { onEdit = f; },
+    soil(k) { if (k && DIRT[k]) { soil = k; go(); } return soil; },
     // for js/ride.js: everything needed to paint a frame, and a way to take over the painting
-    now: () => ({W, H, L, cam, play, S, STEP, h, kind, r, puffs, motes, base: base(), px: px()}),
+    now: () => ({W, H, L, cam, play, S, STEP, h, kind, soil, r, puffs, motes, base: base(), px: px()}),
     poke: () => draw(performance.now() / 1000),
     paint(f) { skin = f; cv.style.transition = 'opacity .4s .5s'; cv.style.opacity = f ? 0 : 1; draw(performance.now() / 1000); }
   };

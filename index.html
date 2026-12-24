@@ -22,9 +22,14 @@
 <header id="top">
   <a class="logo" href="#top"><img src="img/logo.svg" alt="DirtSculpt" width="208" height="34"></a>
   <nav aria-label="Main">
-    <a href="#builds">Our work</a><a href="#footage">Footage</a><a href="#roots">Roots</a><a href="#how">How we sculpt</a><a class="cta" href="#start">Start sculpting</a>
+    <a href="#builds">Our work</a><a href="#footage">Footage</a><a href="#how">How we sculpt</a><a href="#roots">Dave’s story</a><a class="cta" href="#start">Start sculpting</a>
   </nav>
 </header>
+
+<nav id="bar" aria-label="Sections" inert>
+  <a class="mark" href="#top" aria-label="Back to the top"><img src="img/logo.svg" alt="DirtSculpt" width="150" height="25"></a>
+  <a href="#builds"><span class="w">Our work</span><span class="s" aria-hidden="true">Work</span></a><a href="#footage"><span class="w">Footage</span><span class="s" aria-hidden="true">Footage</span></a><a href="#how"><span class="w">How we sculpt</span><span class="s" aria-hidden="true">How</span></a><a href="#roots"><span class="w">Dave’s story</span><span class="s" aria-hidden="true">Story</span></a><a class="cta" href="#start"><span class="w">Start sculpting</span><span class="s" aria-hidden="true">Start</span></a>
+</nav>
 
 <main>
 <section class="hero" aria-label="Choose your terrain">
@@ -51,6 +56,7 @@
       <div class="modes" role="group" aria-label="Mode"><button id="g-ride" aria-pressed="true">Ride</button><button id="g-build" aria-pressed="false">Sculpt</button></div>
       <button id="g-top" aria-label="Start again from the top">↺</button>
       <p id="g-score" class="ridebar"><b>0</b><span></span></p>
+      <button id="g-dirt" class="buildbar" aria-label="Change the dirt"><i></i></button>
       <label class="buildbar"><select id="g-line" aria-label="What to sculpt"></select></label>
     </div>
     <p id="g-pop" aria-live="polite"></p>
@@ -74,7 +80,8 @@
   </div>
   <div class="grid" id="grid"></div>
   <p id="none" hidden>Nothing here yet for that mix. <button class="ghost" id="clear">Show everything</button></p>
-  <div id="also"><h3>Also on the record</h3><ul id="list"></ul></div>
+  <div id="also" hidden><h3>Also on the record</h3><ul id="list"></ul></div>
+  <p class="row" id="morerow"><button class="btn" id="more" aria-expanded="false"></button></p>
 </section>
 
 <section id="footage">
@@ -85,43 +92,41 @@
   </div>
 </section>
 
+<section id="how">
+  <div class="head"><h2>How we sculpt</h2><p>One crew from first sketch to yearly upkeep.</p></div>
+  <ol class="steps">
+    <li><img loading="lazy" src="img/raystown-15.webp" alt="Machines grading red dirt berms at Raystown"><div><h3>1. Read the land</h3><p>We map slope, drainage, trees and views, and the layout uses them.</p></div></li>
+    <li><img loading="lazy" src="img/basalt-15.webp" alt="3D model of the Basalt bike park with the DirtSculpt logo"><div><h3>2. Model it</h3><p>You see it in 3D before a machine arrives.</p></div></li>
+    <li><img loading="lazy" src="img/dirt-conquers-8.webp" alt="Crew sculpting a tall dirt wall by hand in Guadalajara"><div><h3>3. Sculpt it</h3><p>Machines move the dirt. Riders finish it by hand.</p></div></li>
+    <li><img loading="lazy" src="img/raystown-16.webp" alt="Wood bridge and drainage stone at the finished Raystown park"><div><h3>4. Keep it running</h3><p>Upkeep, resurfacing and repairs, even on tracks we didn’t sculpt.</p></div></li>
+  </ol>
+</section>
+
 <section id="roots">
   <div class="intro">
     <div>
       <h2>From the Lehigh Valley woods to the X Games</h2>
-      <p>Dave King grew up digging jumps in his backyard. In the 1990s and 2000s, the trails around Bethlehem, Catasauqua and Northampton became some of the best known in BMX, and Dave was one of the riders with a shovel in his hand. He still sculpts the same way: from the seat of a bike.</p>
-      <p>The crew is made up of professional riders from several disciplines, and they have a say in every design.</p>
+      <p>Dave King grew up digging jumps in his backyard and riding the trails that made the Lehigh Valley famous in BMX. He still sculpts the same way: from the seat of a bike, with a crew of professional riders.</p>
     </div>
     <figure><img src="img/dave.webp" alt="Dave King, bearded, in a cap" width="317" height="317"><figcaption><b>Dave King</b>Founder, rider and dirt sculptor</figcaption></figure>
   </div>
-  <ol class="line" id="line">
+  <ol class="line short" id="line">
     <li><b>The backyard</b><h3>First jumps</h3><p>A kid, a shovel and whatever dirt was there.</p></li>
     <li><b>Northampton</b><h3>Nam trails</h3><p>Dave and Ekim King ran these woods, with lines called Methadone and Hell Awaits. Houses stand there now.</p></li>
-    <li><b>Catasauqua</b><h3>Catty Woods</h3><p>Dave helped sculpt it, and riders still travel from around the world for it. When the trails had to go legal, he sat on the board of the Lehigh Valley Bicycle Association, which protects Catty Woods and Posh.</p></li>
+    <li class="key"><b>Catasauqua</b><h3>Catty Woods</h3><p>Dave helped sculpt it, and riders still travel from around the world for it.</p></li>
     <li><b>2005</b><h3>Out of the woods</h3><p>A dirt jump trail at Whistler alongside Crankworx, and courses in Panama and Puerto Rico.</p></li>
-    <li><b>2009</b><h3>DirtSculpt is founded</h3><p>Years of sculpting for others become a company. Red Bull Dreamline and the Pan American Games follow in 2011.</p></li>
-    <li><b>2013</b><h3>X Games and Dirt Conquers</h3><p>BMX Dirt in Brazil, then a dirt street park in Guadalajara that lands on magazine covers.</p></li>
+    <li class="key"><b>2009</b><h3>DirtSculpt is founded</h3><p>Years of sculpting for others become a company. Red Bull Dreamline and the Pan American Games follow in 2011.</p></li>
+    <li class="key"><b>2013</b><h3>X Games and Dirt Conquers</h3><p>BMX Dirt in Brazil, then a dirt street park in Guadalajara that lands on magazine covers.</p></li>
     <li><b>2017</b><h3>X Games Minneapolis</h3><p>By now Dave has 12 years with the X Games. The event takes about 600 truckloads of dirt.</p></li>
     <li><b>2018</b><h3>Whole mountains</h3><p>Powder Ridge opens a run of resort, park and trail work: Blue Marsh, Port Jervis, Trexler.</p></li>
-    <li><b>2025</b><h3>Back home</h3><p>Hanover Township opens a paved track in Dave’s home valley, and about 200 riders show up.</p></li>
+    <li class="key"><b>2025</b><h3>Back home</h3><p>Hanover Township opens a paved track in Dave’s home valley, and about 200 riders show up.</p></li>
     <li><b>2026</b><h3>Woodward</h3><p>Skills park lines and flow trails for Woodward’s first overnight mountain bike camp.</p></li>
   </ol>
+  <p class="more" id="longer" hidden>In the 1990s and 2000s, the trails around Bethlehem, Catasauqua and Northampton became some of the best known in BMX, and Dave was one of the riders with a shovel in his hand. The crew is made up of professional riders from several disciplines, and they have a say in every design. When Catty Woods had to go legal, he sat on the board of the Lehigh Valley Bicycle Association, which protects Catty Woods and Posh.</p>
+  <p class="row"><button class="ghost" id="story-more" aria-expanded="false" aria-controls="line">See the full story</button></p>
   <blockquote><p>“This pump track is world-class.”</p><footer>Jay Lonergan, Posh Woods Project co-founder, on Hanover Township. <a href="https://lehighdaily.com/new-pump-track-brings-generations-of-riders-together-in-hanover-township/">Lehigh Daily</a></footer></blockquote>
-</section>
-
-<section id="how">
-  <div class="head"><h2>How we sculpt</h2><p>One crew from first sketch to yearly upkeep.</p></div>
-  <ol class="steps">
-    <li><img loading="lazy" src="img/raystown-15.webp" alt="Machines grading red dirt berms at Raystown"><h3>Read the land</h3><p>We map the site and list what it already offers: slope, drainage, trees and views. The layout uses all of it.</p></li>
-    <li><img loading="lazy" src="img/basalt-15.webp" alt="3D model of the Basalt bike park with the DirtSculpt logo"><h3>Model it</h3><p>You see the park in 3D before a machine arrives. This is the model for Basalt, Colorado.</p></li>
-    <li><img loading="lazy" src="img/dirt-conquers-8.webp" alt="Crew sculpting a tall dirt wall by hand in Guadalajara"><h3>Sculpt it</h3><p>Machines move the dirt and riders finish it by hand, in dirt, asphalt, concrete, wood or steel.</p></li>
-    <li><img loading="lazy" src="img/raystown-16.webp" alt="Wood bridge and drainage stone at the finished Raystown park"><h3>Keep it running</h3><p>Maintenance packages keep your dirt riding like new. We also resurface and repair tracks other people built.</p></li>
-  </ol>
-</section>
-
-<section id="press">
-  <div class="head"><h2>Press</h2></div>
-  <ul id="press-list"></ul>
+  <ul id="press-top" class="says" aria-label="Press"></ul>
+  <details id="press"><summary></summary><ul id="press-list"></ul></details>
 </section>
 
 <section id="start">
@@ -139,8 +144,7 @@
     </form>
   </div>
   <div class="note">
-    <h3>Your email to Dave</h3>
-    <pre id="mail"></pre>
+    <details id="peek" open><summary>Your email to Dave</summary><pre id="mail"></pre></details>
     <p class="row"><a class="btn" id="send" href="mailto:dave@dirtsculpt.com">Open in email</a><button class="ghost" id="copy">Copy the text</button></p>
     <p>Or go direct: <a href="mailto:dave@dirtsculpt.com">dave@dirtsculpt.com</a>, <a href="tel:+14845156095">(484) 515-6095</a></p>
   </div>

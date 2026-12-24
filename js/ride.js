@@ -43,14 +43,14 @@
     const [tDirt, tGrass, tRuts, tClay, tPats, tRoots] = await Promise.all([tex('dirt', 1), tex('grass', 1), tex('ruts'), tex('clay'), tex('pats'), tex('roots')]);
 
     // ---- ground
-    const U = {tDirt: {value: tDirt}, tGrass: {value: tGrass}, tRuts: {value: tRuts}, tClay: {value: tClay}, tPats: {value: tPats}, tRoots: {value: tRoots}, uPave: {value: 0}, uWoods: {value: 0}, uTime: {value: 0}, uFar: {value: 5}};
+    const U = {tDirt: {value: tDirt}, tGrass: {value: tGrass}, tRuts: {value: tRuts}, tClay: {value: tClay}, tPats: {value: tPats}, tRoots: {value: tRoots}, uPave: {value: 0}, uWoods: {value: 0}, uTime: {value: 0}, uFar: {value: 5}, uTint: {value: new T.Vector3(...DIRT.clay.tint)}, uMix: {value: 0}};
     const soil = new T.MeshStandardMaterial({roughness: .93, metalness: 0});
     soil.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vM; varying vec3 vWN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = position; vWN = normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vM; varying vec3 vWN; uniform sampler2D tDirt, tGrass, tRuts, tClay, tPats, tRoots; uniform float uPave, uWoods, uFar;
+        varying vec3 vM; varying vec3 vWN; uniform sampler2D tDirt, tGrass, tRuts, tClay, tPats, tRoots; uniform float uPave, uWoods, uFar, uMix; uniform vec3 uTint;
         vec3 gN; float gR;
         float hh(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float nn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hh(i), hh(i + vec2(1,0)), f.x), mix(hh(i + vec2(0,1)), hh(i + vec2(1,1)), f.x), f.y); }
@@ -75,7 +75,7 @@
         c *= 1. + (nn(p * 9.) * .5 + nn(p * 23.) * .5 - .5) * .22;
         c = mix(c, c * .62, step(.965, hh(floor(vM.xz * 44. + vM.y * 31.))) * .7);
         c = mix(c, c * vec3(.80,.72,.64), smoothstep(.1, .75, steep) * .55);                       // fresh-cut faces are damper
-        c *= vec3(.78, .60, .43);                                                                 // Woodline's warm clay
+        c = mix(c, vec3(dot(c, vec3(.3, .55, .15))) * 1.15, uMix) * uTint;                        // Woodline's warm clay, or whatever dirt was picked
         gR = .93;
         // paved pump track: dark asphalt with a dirt shoulder
         float pv = uPave * (1. - smoothstep(1.02, 1.12, side + (nn(p * 7.) - .5) * .12));
@@ -169,6 +169,13 @@
         O.position.set(x, pos[(jz * nx + i) * 3 + 1], z); O.rotation.set(0, a > 3.14 ? .5 : -.5, 0); O.scale.setScalar(k * (trail ? woods : 1) + 1e-4); O.updateMatrix(); tufts.setMatrixAt(q, O.matrix);
       });
       tufts.instanceMatrix.needsUpdate = true;
+      // how high up the screen the hill and its grass reach, so the logo can hang in the sky above them
+      if (s.play) {
+        const {eye, D} = M, up = (y, z) => H - (eye + (y - eye) * D / (D - z)) * px, from = s.W / px * .3, to = s.L / px - from; let top = H;          // the tall start hill never gets behind it
+        for (let j = 0; j < nz && zs[j] < -2.4; j++) for (let i = 0; i < nx; i += 3) if (xs[i] > from && xs[i] < to) top = Math.min(top, up(pos[(j * nx + i) * 3 + 1], zs[j]));
+        spots.forEach(([x, z, k, a, trail], q) => { if (trail || x < from || x > to) return; tufts.getMatrixAt(q, O.matrix); top = Math.min(top, up(O.matrix.elements[13] + k * .38, z)); });
+        Dirt.hill = top;
+      }
     }
 
     // ---- the bike and Ekim
@@ -291,21 +298,77 @@
       pole.position.y = 1.5; cloth.geometry.translate(.29, 0, 0); cloth.position.y = 1.92; pole.castShadow = cloth.castShadow = true; g.add(pole, cloth); g.visible = false; scene.add(g); return [g, at];
     });
 
+    // ---- race day: a start gantry with lights, a finish arch, course tape, arrows ahead of the jumps and signs pegged to their sides
+    const race = (() => {
+      const all = new T.Group(); all.visible = false; scene.add(all); const ink = '#17110c', gold = '#f4c257', pale = '#f4ead8';
+      const paint = (w, h, f) => { const k = document.createElement('canvas'); k.width = w; k.height = h; const m = new T.CanvasTexture(k); m.encoding = T.sRGBEncoding; m.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy()); const x = k.getContext('2d'); f(x, w, h); return [m, () => { f(x, w, h); m.needsUpdate = true; }]; };
+      const words = (x, t, cx, cy, size, col, wide) => { x.fillStyle = col; x.font = `900 ${size}px Archivo, Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, cx, cy + size * .05, wide); };
+      const checks = (x, x0, y0, w, h, n) => { const q = h / n; for (let j = 0; j < n; j++) for (let i = 0; i * q < w; i++) { x.fillStyle = (i + j) % 2 ? ink : pale; x.fillRect(x0 + i * q, y0 + j * q, Math.min(q, w - i * q) + .5, q + .5); } };
+      const mark = new Image(); let ready = false;
+      const logo = (x, cx, cy, w, col) => { const h = w / 6.065; if (!ready) return words(x, 'DIRTSCULPT', cx, cy, h * .9, col, w); const k = document.createElement('canvas'); k.width = Math.ceil(w); k.height = Math.ceil(h); const y = k.getContext('2d'); y.drawImage(mark, 0, 0, w, h); y.globalCompositeOperation = 'source-in'; y.fillStyle = col; y.fillRect(0, 0, w, h); x.drawImage(k, cx - w / 2, cy - h / 2); };
+      const art = [
+        paint(1024, 224, (x, w, h) => { x.fillStyle = gold; x.fillRect(0, 0, w, h); checks(x, 0, 0, 150, h, 4); checks(x, w - 168, 0, 168, h, 4); words(x, 'START', w / 2, h / 2, 170, ink, 660); }),
+        paint(1024, 224, (x, w, h) => { x.fillStyle = gold; x.fillRect(0, 0, w, h); checks(x, 0, 0, 150, h, 4); checks(x, w - 168, 0, 168, h, 4); words(x, 'FINISH', w / 2, h / 2, 170, ink, 660); }),
+        paint(1024, 330, (x, w, h) => { x.fillStyle = ink; x.fillRect(0, 0, w, h); x.fillStyle = gold; x.fillRect(0, 0, w, 20); x.fillRect(0, h - 20, w, 20); logo(x, w / 2, h / 2, 900, pale); }),
+        paint(1024, 64, (x, w, h) => { x.fillStyle = gold; x.fillRect(0, 0, w, h); checks(x, 0, 0, 128, h, 2); checks(x, 512, 0, 128, h, 2); logo(x, 320, h / 2, 300, ink); logo(x, 832, h / 2, 300, ink); }),
+        paint(256, 160, (x, w, h) => { x.fillStyle = ink; x.fillRect(0, 0, w, h); x.strokeStyle = gold; x.lineWidth = 30; for (const o of [44, 112, 180]) { x.beginPath(); x.moveTo(o, 24); x.lineTo(o + 46, h / 2); x.lineTo(o, h - 24); x.stroke(); } })
+      ];
+      mark.onload = () => { ready = mark.naturalWidth > 0; for (const a of art) a[1](); }; mark.src = 'img/logo.svg'; document.fonts?.load('900 40px Archivo').then(() => art.forEach(a => a[1]())).catch(() => {});
+      const vinyl = (m, o) => new T.MeshStandardMaterial({map: m, roughness: .7, side: T.DoubleSide, ...o}), metal = new T.MeshStandardMaterial({color: 0x5b5a58, roughness: .45, metalness: .5}), wood = new T.MeshStandardMaterial({color: 0xd9cdb8, roughness: .8});
+      const bar = (g, w, h, d, x, y, z, m = metal) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+      const arch = n => { const g = new T.Group(), sign = new T.Mesh(new T.PlaneGeometry(3.3, .72), vinyl(art[n][0])); for (const k of [-1, 1]) { for (const o of [-.09, .09]) bar(g, .05, 2.75, .05, k * 1.55 + o, 1.2, 0); for (let y = .1; y < 2.5; y += .3) { const b = bar(g, .03, .34, .03, k * 1.55, y, 0); b.rotation.z = .6 * (Math.round(y / .3) % 2 ? 1 : -1); } bar(g, .5, .08, .5, k * 1.55, -.06, 0); }
+        bar(g, 3.3, .05, .05, 0, 1.86, 0); bar(g, 3.3, .05, .05, 0, 2.56, 0); sign.position.set(0, 2.21, .06); sign.castShadow = true; g.add(sign); all.add(g); return g; };
+      const start = arch(0), finish = arch(1), lamps = [0xff3322, 0xffb020, 0xffb020, 0x48e05a].map((c, i) => { const m = new T.Mesh(new T.SphereGeometry(.075, 14, 10), new T.MeshStandardMaterial({color: new T.Color(c).multiplyScalar(.3), emissive: c, emissiveIntensity: .08, roughness: .4})); m.position.set(1.98, 1.5 - i * .21, .1); start.add(m); return m; });
+      bar(start, .24, .94, .1, 1.98, 1.185, 0, new T.MeshStandardMaterial({color: 0x17110c, roughness: .6})); bar(start, .05, 1, .05, 1.98, .3, 0);
+      // tape between stakes
+      const MAX = 1200, tapeG = new T.BufferGeometry(); tapeG.setAttribute('position', new T.BufferAttribute(new Float32Array(MAX * 6), 3)); tapeG.setAttribute('normal', new T.BufferAttribute(new Float32Array(MAX * 6).map((_, i) => i % 3 === 2 ? 1 : 0), 3)); tapeG.setAttribute('uv', new T.BufferAttribute(new Float32Array(MAX * 4), 2));
+      { const q = []; for (let i = 0; i < MAX - 1; i++) q.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); tapeG.setIndex(q); } art[3][0].wrapS = T.RepeatWrapping;
+      const tape = new T.Mesh(tapeG, vinyl(art[3][0])); tape.frustumCulled = false; tape.castShadow = true; all.add(tape);
+      const stakes = new T.InstancedMesh(new T.CylinderGeometry(.022, .022, .95, 6), wood, 130); stakes.frustumCulled = false; stakes.castShadow = true; all.add(stakes);
+      const NX = 16, NZ = 7, signs = Array.from({length: 24}, () => { const m = new T.Mesh(new T.PlaneGeometry(1, 1, NX, NZ), vinyl(art[2][0], {polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4})); m.frustumCulled = false; m.receiveShadow = true; all.add(m); return m; });
+      const arrows = Array.from({length: 24}, () => { const g = new T.Group(), p = new T.Mesh(new T.PlaneGeometry(.62, .39), vinyl(art[4][0])); p.position.set(0, .86, .03); p.castShadow = true; bar(g, .05, 1.1, .04, 0, .45, 0, wood); g.add(p); all.add(g); return g; });
+      const ground = (X, Z) => { const st = xs[1] - xs[0], u = Math.max(0, Math.min(xs.length - 1.001, (X - xs[0]) / st)), i = u | 0; let j = 0; while (j < zs.length - 2 && zs[j + 1] < Z) j++; const f = Math.max(0, Math.min(1, (Z - zs[j]) / (zs[j + 1] - zs[j]))), at = q => { const o = (q * M.nx + i) * 3 + 1; return M.pos[o] + (M.pos[o + 3] - M.pos[o]) * (u - i); }; return at(j) * (1 - f) + at(j + 1) * f; };
+      let up = 0;
+      // everything stands on the dirt as it is right now, so it moves when the course is sculpted
+      function place(s) {
+        const W = s.W / s.px, L = s.L / s.px, P = tapeG.attributes.position.array, V = tapeG.attributes.uv.array, Z = -1.5, gap = 2.4, x0 = s.play ? 0 : -1, x1 = Math.min(L + 1, x0 + gap * 129), n = Math.min(MAX, Math.ceil((x1 - x0) / (gap / 8)) + 1); let along = 0, py = 0;
+        for (let i = 0; i < n; i++) { const x = x0 + i * gap / 8, a = x0 + Math.floor(i / 8) * gap, f = i % 8 / 8, y = (ground(a, Z) + (ground(a + gap, Z) - ground(a, Z)) * f), Y = Math.max(y + .72 - .07 * Math.sin(Math.PI * f), ground(x, Z) + .3); if (i) along += Math.hypot(gap / 8, Y - py); py = Y;
+          for (const k of [0, 1]) { const o = (i * 2 + k) * 3; P[o] = x; P[o + 1] = Y - k * .15; P[o + 2] = Z + .03; V[(i * 2 + k) * 2] = along / 2.4; V[(i * 2 + k) * 2 + 1] = 1 - k; } }
+        tapeG.setDrawRange(0, (n - 1) * 6); tapeG.attributes.position.needsUpdate = tapeG.attributes.uv.needsUpdate = true;
+        for (let i = 0; i < 130; i++) { const x = x0 + i * gap; O.position.set(x, x <= x1 ? ground(x, Z) + .38 : -99, Z); O.rotation.set(0, 0, 0); O.scale.setScalar(1); O.updateMatrix(); stakes.setMatrixAt(i, O.matrix); } stakes.instanceMatrix.needsUpdate = true;
+        // tops wide enough to carry a sign
+        const tops = [], st = xs[1] - xs[0]; let from = -1; for (let i = 1; i < xs.length - 1; i++) { const flat = lane[i] - floor[i] > .5 && Math.abs(lane[i + 1] - lane[i - 1]) / (2 * st) < .3 && xs[i] > (s.play ? 9 : s.W > 1000 ? W * .4 : .3) && xs[i] < (s.play ? L - 11 : W - .3); if (flat && from < 0) from = i; if (!flat && from >= 0) { const w = xs[i] - xs[from]; if (w > 1.15) tops.push([(xs[i] + xs[from]) / 2, Math.min(2.9, Math.max(1.9, w * 1.05))]); from = -1; } }
+        signs.forEach((m, q) => { const t = tops[q]; m.visible = !!t; if (!t) return; const a = m.geometry.attributes.position, [X, w] = t; let k = 0; for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++, k++) { const x = X + (i / NX - .5) * w, z = 1.38 + j / NZ * w * .30; a.setXYZ(k, x, ground(x, z) + .045, z); } a.needsUpdate = true; m.geometry.computeVertexNormals(); });
+        arrows.forEach((g, q) => { const t = tops[q], x = t ? t[0] - 4.4 : 0; g.visible = !!t && x > (s.play ? 8 : .4); if (g.visible) g.position.set(x, ground(x, -1.95), -1.95); });
+        const a = s.play ? 6.1 : -99, b = s.play ? L - 9 : W * (W < 9 ? .56 : .63); start.position.set(a, Math.max(ground(a - 1.55, -1.9), ground(a + 1.55, -1.9)), -1.9); finish.position.set(b, Math.max(ground(b - 1.55, -1.9), ground(b + 1.55, -1.9)), -1.9); start.visible = !!s.play;
+      }
+      let sum = null;
+      return (s, dt, now) => {
+        const on = s.kind === 'race'; up = dt < 0 ? +on : Math.max(0, Math.min(1, up + (on ? 1 : -1.6) * dt * 2.2)); all.visible = up > .01; if (!all.visible) { sum = null; return; }
+        if (on && sum !== now + '|' + sig) { sum = now + '|' + sig; place(s); }
+        const e = up * up * (3 - 2 * up); all.scale.set(1, e, 1); all.position.y = M.gy * .9 * (1 - e);
+        const go = !s.play || s.r.x > 2.6 * s.px; lamps.forEach((m, i) => { m.material.emissiveIntensity = (i === 3) === go ? 1.1 : .04; });
+      };
+    })();
+
     // ---- one frame
+    const tint = new T.Vector3(), haze = new T.Color();
     let quality = 1, was = 0, frames = 0, slow = 0, last = 0, pave = 0, prev = '';
     function frame(t) {
       const s = Dirt.now(); if (!s.W) return;
       const size = `${s.W}|${s.H}|${s.L}|${s.px}|${s.base}|${quality}`; let dirty = false; if (size !== sig) { sig = size; layout(s); dirty = true; }
-      const ease = prev ? 1 - Math.exp(-Math.min(.5, Math.max(0, t - was)) * 5) : 1; was = t; U.uPave.value += ((s.kind === 'pump' ? 1 : 0) - U.uPave.value) * ease;
+      const first = !prev, ease = prev ? 1 - Math.exp(-Math.min(.5, Math.max(0, t - was)) * 5) : 1; was = t; U.uPave.value += ((s.kind === 'pump' ? 1 : 0) - U.uPave.value) * ease;
+      const mud = DIRT[s.soil]; tint.set(...mud.tint); U.uTint.value.lerp(tint, ease * .6 + (ease === 1 ? .4 : 0)); U.uMix.value += (mud.mix - U.uMix.value) * (ease === 1 ? 1 : ease * .6); haze.set(mud.chip).multiplyScalar(.72);
       const w = s.kind === 'trail' ? 1 : 0; if (Math.abs(w - woods) > .004) { woods = Math.abs(w - woods) < .02 ? w : woods + (w - woods) * ease; dirty = true; M.was = null; } U.uWoods.value = woods; prev = s.kind;
       let sum = 0; for (let i = 0; i < s.h.length; i++) sum += s.h[i] * (1 + (i % 7) * .31); if (dirty || Math.abs(sum - (G ?? 1e9)) > .3) { G = sum; mould(s); }
+      race(s, first ? -1 : ease ? Math.min(.1, -Math.log(1 - Math.min(.99, ease)) / 5) : 0, G);
       U.uTime.value = t;
       // look where the game's camera looks, and keep the sun's shadows around it
       const cx = s.cam.x / s.px, cy = s.cam.y / s.px, mid = s.W / s.px / 2 + cx; cam.position.x = mid; cam.position.y = M.eye + cy;
       const snap = Math.round(mid * 8) / 8; sun.target.position.set(snap, M.gy * .6, 0); sun.position.set(snap - 15, M.gy * .6 + 8.2, 8.5); sun.target.updateMatrixWorld();
-      for (const [f, at] of flags) { f.visible = !!s.play; if (s.play) { const x = at < 0 ? s.L / s.px + at : at, i = Math.max(0, Math.min(xs.length - 1, Math.round((x - xs[0]) / (xs[1] - xs[0])))); f.position.set(x, floor[i], -1.75); f.children[1].rotation.y = Math.sin(t * 2.1 + at) * .22; } }
+      for (const [f, at] of flags) { f.visible = !!s.play && s.kind !== 'race'; if (s.play) { const x = at < 0 ? s.L / s.px + at : at, i = Math.max(0, Math.min(xs.length - 1, Math.round((x - xs[0]) / (xs[1] - xs[0])))); f.position.set(x, floor[i], -1.75); f.children[1].rotation.y = Math.sin(t * 2.1 + at) * .22; } }
       rig.visible = !!crew && s.r.y < s.H + 200; if (crew) crew(s);
-      dust.forEach((m, i) => { const p = s.puffs[s.puffs.length - 1 - i]; m.visible = !!p; if (!p) return; const k = 1.25 - p.l; m.position.set(p.x / s.px, (s.H - p.y) / s.px + k * .35, p.z * .7 + .2); m.scale.setScalar(.15 + k * .95); m.material.opacity = p.l * .34; });
+      dust.forEach((m, i) => { const p = s.puffs[s.puffs.length - 1 - i]; m.visible = !!p; if (!p) return; m.material.color.copy(haze); const k = 1.25 - p.l; m.position.set(p.x / s.px, (s.H - p.y) / s.px + k * .35, p.z * .7 + .2); m.scale.setScalar(.15 + k * .95); m.material.opacity = p.l * .34; });
       flecks.forEach((m, i) => { const q = s.motes[i]; if (!q) return; m.position.set(cx + ((q[0] + t * 9 * q[2]) % s.W) / s.px, cy + (s.H - q[1] - Math.sin(t * .7 + q[3]) * 8) / s.px, 1); m.scale.setScalar(.035 * q[2]); });
       gl.render(scene, cam);
       // if a device cannot keep up, draw fewer pixels

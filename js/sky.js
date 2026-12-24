@@ -2,11 +2,16 @@
 const Sky = (() => {
   const v = document.getElementById('sky'), hero = document.querySelector('.hero'), rise = document.getElementById('rise');
   const btn = document.getElementById('still'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const tall = innerWidth < innerHeight, CRUISE = .7, SURGE = 2.4;
+  const upright = matchMedia('(orientation: portrait)'), CRUISE = .7, SURGE = 2.4;
   let halted = calm || navigator.connection?.saveData, timer = 0, seen = true;
 
-  v.muted = true; v.poster = tall ? 'img/hero-poster-tall.jpg' : 'img/hero-poster.jpg';
-  const play = () => { if (!v.src) v.src = tall ? 'video/hero-tall.mp4' : 'video/hero.mp4'; v.defaultPlaybackRate = v.playbackRate = CRUISE; v.play().catch(() => {}); };
+  // two cuts of the flight: a tall one for an upright phone, the wide one for everything else. Turning the phone swaps them mid-flight
+  const cut = () => upright.matches ? 'video/hero-tall.mp4' : 'video/hero.mp4', poster = () => { v.poster = upright.matches ? 'img/hero-poster-tall.jpg' : 'img/hero-poster.jpg'; };
+  v.muted = true; poster();
+  upright.addEventListener('change', () => {
+    poster(); if (!v.src) return; const t = v.currentTime; v.src = cut(); v.addEventListener('loadedmetadata', () => { v.currentTime = t; }, {once: true}); if (!halted && seen) play();
+  });
+  const play = () => { if (!v.src) v.src = cut(); v.defaultPlaybackRate = v.playbackRate = CRUISE; v.play().catch(() => {}); };
   const label = () => { btn.classList.toggle('stopped', !!halted); btn.setAttribute('aria-label', halted ? 'Play the background video' : 'Pause the background video'); };
   btn.onclick = () => { halted = !halted; halted ? v.pause() : play(); label(); };
   const watch = new IntersectionObserver(e => { seen = e[0].isIntersecting; if (!seen) v.pause(); else if (!halted) play(); }); watch.observe(hero);

@@ -49,8 +49,16 @@
   // how far the front end has to come up, with the back wheel at x, for the front wheel to clear the dirt in front of it
   const clear = (x, px) => { const b = 2 * Dirt.wb(), y = Dirt.hub(x); let a = 0; for (let i = 0; i < 3; i++) a = Math.max(a, Math.asin(clamp((y - Dirt.hub(x + b * Math.cos(a)) + .16 * px) / b, -1, .97))); return a; };
 
+  // the logo hangs in the open sky: under the buttons, above the hill, as big as that leaves room for
+  let hung = '';
+  function hang({W, H, h, base}) {
+    const hill = Math.round(Dirt.hill ?? base - Math.max(...h) * .8), key = [W, H, hill] + ''; if (key === hung) return; hung = key;
+    const top = box.querySelector('.top').getBoundingClientRect().bottom + 8, room = Math.max(30, hill - 6 - top), high = Math.min(room, Math.min(W * (W < H ? .84 : .66), 900) / 6.065), e = $('g-logo');
+    e.style.width = high * 6.065 + 'px'; e.style.top = top + (room - high) * .6 + 'px';
+  }
+
   function step(dt) {
-    const s = Dirt.now(), {r, px, W, H, L, cam} = s; if (!g) return;
+    const s = Dirt.now(), {r, px, W, H, L, cam} = s; if (!g) return; hang(s);
     gamepad();
     if (popT > 0 && (popT -= dt) <= 0) $('g-pop').classList.remove('on');
     if (tipT > 0 && (tipT -= dt) <= 0) $('g-tip').style.opacity = 0;
@@ -150,7 +158,7 @@
     if (on) return; on = true; back = Dirt.now().kind; if (!TERRAIN[back]) back = 'all';
     scrollTo(0, 0); root.classList.add('playing'); box.hidden = false; still(true); $('g-line').value = back;
     Dirt.enter(back, step, k => { if (g) { g.y *= 1; const s = Dirt.now(); g.y = s.r.air ? s.r.y : Dirt.rest(s.r.x)[0]; } });
-    g = null; top(); g.score = 0; turn('ride'); $('g-ride').focus({preventScroll: true});
+    g = null; chip(); top(); g.score = 0; turn('ride'); $('g-ride').focus({preventScroll: true});
     try { history.pushState({dirt: 1}, ''); } catch {}
     if (matchMedia('(pointer: coarse)').matches) root.requestFullscreen?.().catch(() => {});
   }
@@ -165,6 +173,8 @@
   $('play').onclick = $('play2').onclick = enter; $('g-x').onclick = () => leave();
   $('g-ride').onclick = () => { if (mode !== 'ride') turn('ride'); }; $('g-build').onclick = () => { if (mode !== 'build') turn('build'); };
   $('g-top').onclick = () => { const m = mode; top(); if (m === 'build') turn('ride'); }; $('g-again').onclick = top; $('g-shape').onclick = () => { top(); turn('build'); };
+  const chip = () => $('g-dirt').style.setProperty('--dirt', DIRT[Dirt.soil()].chip);
+  $('g-dirt').onclick = () => { const k = Object.keys(DIRT), s = k[(k.indexOf(Dirt.soil()) + 1) % k.length]; Dirt.soil(s); chip(); tip(DIRT[s].name, 2.5); };
   $('g-line').innerHTML = Object.entries(TERRAIN).map(([k, t]) => `<option value="${k}">${k === 'all' ? 'A bit of everything' : t.name}</option>`).join('');
   $('g-line').onchange = e => { const s = Dirt.now(); Dirt.lay(e.target.value); back = e.target.value; s.cam.x = 0; put(1.4 * s.px, 1.6); e.target.blur(); };
 

@@ -57,6 +57,17 @@ const WHO = {
 };
 const AREA = {lv: 'Lehigh Valley area', pa: 'Rest of Pennsylvania', us: 'Across the US', intl: 'Outside the US'};
 
+// What the dirt looks like. It follows the "Where" pick, and the round button in the game's Sculpt mode steps through them.
+//   mix: how far the tan is washed out before coloring, 0 to 1.  tint: the color laid over it (red, green, blue).  chip: the button
+const DIRT = {
+  clay: {name: 'Golden clay', mix: 0, tint: [.78, .60, .43], chip: '#c98a4a'},
+  loam: {name: 'Dark woods loam', near: 'lv', mix: .55, tint: [.23, .155, .10], chip: '#5a3d28'},
+  shale: {name: 'Mountain shale', near: 'pa', mix: .85, tint: [.50, .46, .42], chip: '#8a8078'},
+  sand: {name: 'Dry sand', near: 'us', mix: .6, tint: [1.05, .84, .60], chip: '#dcc090'},
+  red: {name: 'Red earth', near: 'intl', mix: .3, tint: [.50, .155, .085], chip: '#a8452a'}
+};
+const soilFor = near => Object.keys(DIRT).find(k => near && DIRT[k].near === near) || 'clay';
+
 const BUILDS = [
   {n:'Woodward skills park and trails', w:['camp','resort'], p:'Woodward, Pennsylvania', area:'pa', y:'2026', s:2026.5, t:['park','trail','jump'], ph:['woodward-1','woodward-2','woodward-3','woodward-4','woodward-5'], big:1,
    d:'Skills park lines and flow trails for Woodward’s first overnight mountain bike camp, with wood ramps, drops and rollers for beginner to high-intermediate riders. This is the park in the video at the top of the page.',
@@ -157,12 +168,13 @@ const VIDEOS = [
   ['72joCFdJTY8','Big Marsh paved jump line','Short','']
 ];
 
+// a 1 at the end of a line puts it up front, the rest wait behind a tap
 const PRESS = [
-  ['Singletracks','Woodward is building trails for its first overnight MTB program','2025','https://www.singletracks.com/mtb-trails/woodward-is-building-trails-for-its-first-ever-overnight-mtb-program/'],
+  ['Singletracks','Woodward is building trails for its first overnight MTB program','2025','https://www.singletracks.com/mtb-trails/woodward-is-building-trails-for-its-first-ever-overnight-mtb-program/',1],
   ['Lehigh Daily','New pump track brings generations of riders together in Hanover Township','2025','https://lehighdaily.com/new-pump-track-brings-generations-of-riders-together-in-hanover-township/'],
   ['The Joy of Ptap','From backyard jumps to the X Games: trail builder Dave King','2025','https://thejoyofptap.substack.com/p/from-backyard-jumps-to-the-x-games'],
   ['Trail EAffect podcast','Dirt Sculpt Dave, world class bike park and competition event builder','2023','https://traileaffect.podbean.com/e/dirt-sculpt-dave-of-dirtsculpt-llc-%E2%80%93-world-class-bike-park-and-competition-event-builder-117/'],
-  ['Star Tribune','The making of X Games Minneapolis','2017','https://www.startribune.com/the-making-of-x-games-minneapolis-how-massive-extreme-courses-are-constructed/433961293'],
-  ['ESPN','X Games Foz do Iguaçu preview: Dave King on BMX trails construction','2013','http://www.espn.com/espn/photos/gallery/_/id/9160181/image/5/dave-king-x-games-foz-do-igua%C3%A7u-preview-bmx-trails-construction'],
+  ['Star Tribune','The making of X Games Minneapolis','2017','https://www.startribune.com/the-making-of-x-games-minneapolis-how-massive-extreme-courses-are-constructed/433961293',1],
+  ['ESPN','X Games Foz do Iguaçu preview: Dave King on BMX trails construction','2013','http://www.espn.com/espn/photos/gallery/_/id/9160181/image/5/dave-king-x-games-foz-do-igua%C3%A7u-preview-bmx-trails-construction',1],
   ['Ride BMX','The story of legalizing Catty Woods and Posh','','https://www.ridebmx.com/features/the-friday-interview-the-story-of-legalizing-catty-woods-posh-with-mike-gentilcore/']
 ];

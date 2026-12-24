@@ -19,7 +19,7 @@
     {key: 'terrain', q: 'What do you want to ride?', list: {pump: names.pump, jump: names.jump, trail: names.trail, park: names.park, race: names.race, all: 'A bit of everything'},
      name: 'Pick your terrain', line: 'The dirt below sculpts itself into whatever you point at.'},
     {key: 'near', q: 'Where’s the site?', list: {...AREA, '': 'Not sure yet'},
-     name: 'Almost there', line: 'Work in the same area move to the front.'}
+     name: 'Almost there', line: 'Work in the same area moves to the front, and the dirt changes color with the place.'}
   ];
   let at = 0;
   const plate = (n, l) => { $('tname').textContent = n; $('tline').textContent = l; };
@@ -56,10 +56,10 @@
     if (g) return step(+g.dataset.go, e.detail ? 'point' : 'key');
     if (!o) return;
     const key = ASK[at].key; me[key] = o.dataset.v;
-    if (key === 'terrain') Dirt.set(me.terrain);
+    if (key === 'terrain') Dirt.set(me.terrain); if (key === 'near') Dirt.soil(soilFor(me.near));
     Sky.surge(); apply(); step(at + 1, e.detail ? 'point' : 'key');
   });
-  $('menu').addEventListener('change', e => { const k = e.target.dataset.key; if (!k) return; me[k] = e.target.value; if (k === 'terrain') Dirt.set(me.terrain); Sky.surge(); apply(); summary(); });
+  $('menu').addEventListener('change', e => { const k = e.target.dataset.key; if (!k) return; me[k] = e.target.value; if (k === 'terrain') Dirt.set(me.terrain); if (k === 'near') Dirt.soil(soilFor(me.near)); Sky.surge(); apply(); summary(); });
   $('menu').addEventListener('keydown', e => {
     const o = e.target.closest('.opt'), d = {ArrowDown: 1, ArrowUp: -1}[e.key]; if (!o || !d) return;
     e.preventDefault(); const all = [...$('menu').querySelectorAll('.opt')]; all[(all.indexOf(o) + d + all.length) % all.length].focus();
@@ -69,6 +69,7 @@
   const peek = e => {
     const o = e.target.closest?.('.opt'); if (!o) return;
     $('menu').querySelector('.lit')?.classList.remove('lit');
+    if (ASK[at]?.key === 'near') Dirt.soil(soilFor(o.dataset.v));
     if (ASK[at]?.key !== 'terrain' || o.dataset.v === shown) return;
     shown = o.dataset.v; Dirt.set(shown); plate(names[shown], TERRAIN[shown].line);
   };
@@ -85,16 +86,18 @@
   const score = b => (me.near && b.area === me.near ? 3 : 0) + (me.who && b.w.includes(me.who) ? 2 : 0);
   const ranked = () => BUILDS.map((b, i) => ({...b, i})).filter(has).sort((a, b) => score(b) - score(a) || (me.who || me.near ? 0 : (a.big || 9) - (b.big || 9)) || b.s - a.s);
   const why = b => [me.near && b.area === me.near && 'In your area', me.who && b.w.includes(me.who) && WHO[me.who]].filter(Boolean).join(', ');
+  const FIRST = 6; let all = false;                // the best six first, everything else a tap away
   function builds() {
     const area = $('area').value, hit = ranked().filter(b => !area || b.area === area);
-    const order = hit.filter(b => b.ph), rest = hit.filter(b => !b.ph), lead = [0, 4, 2][order.length % 3]; // big cards lead, so the rest fill rows of three
+    const photos = hit.filter(b => b.ph), rest = hit.filter(b => !b.ph), order = all ? photos : photos.slice(0, FIRST), lead = all ? [0, 4, 2][order.length % 3] : 0; // big cards lead, so the rest fill rows of three
     $('grid').innerHTML = order.map((b, i) => `<button class="card${i < lead ? ' big' : ''}" data-i="${b.i}">
       <div class="ph"><img loading="lazy" src="${img(b.ph[0])}" alt="${esc(b.n)}">${b.v ? '<span class="n">Video</span>' : b.ph.length > 1 ? `<span class="n">${b.ph.length} photos</span>` : ''}</div>
       <h3>${esc(b.n)}</h3><p>${esc(b.p)}${b.y ? ', ' + esc(b.y.charAt(0).toLowerCase() + b.y.slice(1)) : ''}</p>${why(b) ? `<p class="why">${why(b)}</p>` : ''}</button>`).join('');
     $('list').innerHTML = rest.map(b => `<li><b>${esc(b.n)}</b><i>${esc(b.y)}</i><span>${esc(b.p)}. ${esc(b.d)}.${(b.l || []).map(l => ` <a href="${esc(l[1])}">${esc(l[0])}</a>`).join('')}</span></li>`).join('');
-    $('also').hidden = !rest.length; $('none').hidden = !!hit.length;
-    $('count').textContent = `${hit.length} of ${BUILDS.length} projects shown${me.who || me.near ? ', best matches first' : ''}`; $('over').hidden = !(me.who || me.near);
+    $('also').hidden = !rest.length || !all && !!photos.length; const extra = hit.length - order.length; $('morerow').hidden = !all && !extra || all && hit.length <= FIRST && !rest.length || !photos.length; $('more').textContent = all ? 'Show fewer' : `Show all ${hit.length} projects`; $('more').setAttribute('aria-expanded', all); $('none').hidden = !!hit.length;
+    $('count').textContent = !hit.length ? '' : extra > 0 && !all && photos.length ? (me.who || me.near ? `Your ${order.length} best matches of ${hit.length}` : `${order.length} of ${hit.length} projects`) : `${hit.length} project${hit.length > 1 ? 's' : ''}`; $('over').hidden = !(me.who || me.near);
   }
+  $('more').onclick = () => { all = !all; builds(); if (!all) $('builds').scrollIntoView(); else $('grid').children[FIRST]?.focus({preventScroll: true}); };
   $('area').onchange = builds;
   $('clear').onclick = () => { $('area').value = ''; pick('all'); };
   $('grid').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) open(BUILDS[b.dataset.i]); });
@@ -137,7 +140,20 @@
   const tall = new ResizeObserver(() => $('vids').style.setProperty('--ph', $('screen').offsetHeight + 'px')); tall.observe($('screen'));
 
   /* Press */
-  $('press-list').innerHTML = PRESS.map(p => `<li><a href="${esc(p[3])}"><b>${esc(p[0])}</b><em>${esc(p[1])}</em><span>${p[2]}</span></a></li>`).join('');
+const cite = p => `<li><a href="${esc(p[3])}"><b>${esc(p[0])}</b><em>${esc(p[1])}</em><span>${p[2]}</span></a></li>`, lead = PRESS.filter(p => p[4]), others = PRESS.filter(p => !p[4]);
+  $('press-top').innerHTML = lead.map(cite).join(''); $('press-list').innerHTML = others.map(cite).join(''); $('press').firstElementChild.textContent = `${others.length} more articles and podcasts`;
+  $('story-more').onclick = e => { const open = $('line').classList.toggle('short') === false; $('longer').hidden = !open; e.target.textContent = open ? 'Show the short version' : 'See the full story'; e.target.setAttribute('aria-expanded', open); if (!open) $('roots').scrollIntoView(); };
+  if (innerWidth < 700) $('peek').open = false;
+
+  /* The slim bar: slides in once the opening is behind you, and marks the section you are in */
+  const bar = $('bar'), stops = [...bar.querySelectorAll('a:not(.mark)')].map(a => [a, $(a.hash.slice(1))]);
+  const follow = () => {
+    const past = scrollY > document.querySelector('.hero').offsetHeight - 80; bar.classList.toggle('on', past); bar.inert = !past;
+    const line = innerHeight * .35, end = scrollY + innerHeight > document.documentElement.scrollHeight - 40; let here = null;
+    for (const [a, s] of stops) if (s.getBoundingClientRect().top < line) here = a; if (end) here = stops.at(-1)[0];
+    for (const [a] of stops) a === here && past ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
+  };
+  addEventListener('scroll', follow, {passive: true}); addEventListener('resize', follow); follow();
 
   /* Planner */
   const fields = ['p-j', 'p-s', 'p-n', 'p-l', 'p-m'], KEY = 'dirtsculpt-plan';
