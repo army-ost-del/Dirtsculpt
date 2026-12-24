@@ -6,7 +6,7 @@ const Dirt = (() => {
   const STEP = 4, still = matchMedia('(prefers-reduced-motion: reduce)');
   let W = 0, H = 0, S = 1, dpr = 1, h = [], goal = [], kind = 'all', edited = false, onEdit = () => {}, seen = true, last = 0, raf = 0, pace = 7;
   let puffs = [], motes = [];
-  const r = {x: 0, y: 0, vy: 0, air: false, a: 0, crouch: 0, spin: 0, fly: 0, hang: 1, trick: ''};
+  const r = {x: 0, y: 0, vx: 0, vy: 0, air: false, a: 0, crouch: 0, spin: 0, fly: 0, hang: 1, trick: ''};
   const TRICKS = ['table', 'whip', 'bars'], BIG = ['super', 'nohand', 'super', 'toboggan', 'super', 'flip', 'super', 'tabletop']; let turn = 0, big = 0, skin = null, log = [];
   const showy = T => { const t = BIG[big++ % BIG.length]; return t === 'flip' && T < .7 ? 'nohand' : t; };
   // The full-screen game (js/game.js) stretches the line into a long course and looks at it through a moving camera
@@ -65,8 +65,8 @@ const Dirt = (() => {
     if (k === 'flat') return new Array(n).fill(base() - Math.min(H, innerHeight) * .72);
     return pour(n, 0, (W < 700 ? TIGHT : SHOW)[k], sum => sum < W / px() + 8);
   }
-  const card = document.querySelector('.plate'); let under = 212;         // on a phone the dirt sits just above the info card
-  const base = () => H - (play ? H * (W < H ? .27 : .17) : W < 700 ? under + 78 : W < 1250 ? 176 : 138);         // where the dirt line starts, measured from the top
+  const card = document.querySelector('.plate'); let under = 212;         // on a phone, either way up, the dirt sits just above the info card
+  const base = () => H - (play ? H * (W < H ? .27 : .17) : W < 700 || innerHeight < 561 && W < 1100 ? under + 78 : W < 1250 ? 176 : 138);         // where the dirt line starts, measured from the top
   const at = x => { const f = Math.max(0, Math.min(h.length - 1.001, x / STEP)), i = f | 0; return base() - (h[i] + (h[i + 1] - h[i]) * (f - i)); };
 
   // Bike measurements in screen pixels: px per metre, wheel radius, half the wheelbase
@@ -152,7 +152,8 @@ const Dirt = (() => {
       if (r.air && r.vy > 130 * S) { r.thud = Math.min(1, r.vy / (420 * S)); for (let i = 0; i < 12; i++) puffs.push({x: x - wb() + Math.random() * 2 * wb(), y: at(x) - 2, l: 1, vx: v * .25 + (Math.random() - .5) * 90, z: Math.random() - .5}); }
       y = g1; r.vy = climb; r.air = false; r.fly = 0; r.trick = '';
     } else {
-      if (!r.air) {                                                        // leaving the ground: how long until he lands, and what fits in that
+      if (!r.air) {                                                        // leaving the ground, off a lip or because the dirt dropped away under him: how long until he lands, and what fits in that
+        r.vx = v;
         let T = 0, u = r.vy, q = y; while (T < 2 && (T < .06 || q < rest(x + v * T)[0])) { T += .02; u += G * .02; q += u * .02; }
         r.hang = Math.max(.2, T); r.trick = T > .56 ? showy(T) : T > .46 ? TRICKS[turn++ % 3] : '';   // enough air: Ekim's signature Superman, or another big one
       }

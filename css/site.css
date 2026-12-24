@@ -328,3 +328,18 @@ blockquote{margin-top:48px!important}blockquote p{font-size:clamp(26px,3.4vw,44p
 @media(min-width:1250px){.plate{width:min(100%,880px);display:grid;grid-template-columns:minmax(0,1fr) 410px;column-gap:24px;align-items:start;padding:14px 20px 14px 22px}
  .plate>*{grid-column:1}.plate h2{padding-right:0;white-space:nowrap}.plate p#tline{margin-top:2px;font-size:15px;line-height:1.4}.plate #top3 button{padding:5px 0 0;font-size:15px}
  .plate p.row{grid-column:2;grid-row:1/span 4;margin:0;padding-right:36px;gap:8px 10px}.plate .row :is(.btn,.ghost){padding:9px 14px;font-size:15px;min-height:0}.plate .hint{font-size:14px}}
+
+/* a phone on its side: the coaching line keeps to the gap between the buttons and the score */
+@media(min-width:561px) and (max-height:560px){#g-tip{left:calc(300px + env(safe-area-inset-left));right:calc(120px + env(safe-area-inset-right));width:auto;max-width:none;translate:none;font-size:15px}
+ #g-stick>div{width:146px;height:146px}#g-pad{width:158px;height:158px}.right{width:158px}}
+/* trick calls land on the right, in the open air ahead of him, never over Ekim */
+@media(min-width:561px){#g-pop{inset:max(17%,126px) max(18px,env(safe-area-inset-right)) auto 50%;text-align:right;font-size:clamp(22px,2.6vw,38px)}}
+@media(min-width:561px) and (max-height:560px){#g-chain{top:56px}#g-pop{top:56px;font-size:24px}}
+@media(max-width:760px) and (max-height:560px){#g-tip{font-size:14px;line-height:1.2;top:14px}}
+/* the opening screen on a phone held sideways: a compact menu, the dirt and Ekim under it, the card one swipe down */
+@media(min-width:561px) and (max-width:1099px) and (max-height:560px){main>.hero{display:block;padding-top:70px;min-height:0}
+ .menu{min-height:max(290px,calc(100svh - 84px));padding-bottom:0}.menu h1{font-size:26px;line-height:1.15;margin-bottom:10px;max-width:none}
+ #menu{min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:680px}#ask,#menu .mini{grid-column:1/-1}#ask{margin-bottom:2px}#menu .mini{padding-block:0}#menu .mini button{padding-block:7px}
+ .opt{font-size:15px;line-height:22px;padding-block:7px;letter-spacing:.07em}#menu.done{display:block;max-width:480px}.set{padding-block:1px}
+ #play{display:none}#play2{display:flex;align-items:center;position:relative;z-index:4;width:max-content;height:44px;margin:-60px 0 16px auto!important;translate:none}.plate{width:100%}}
+@media(max-height:560px){.opening #play2{opacity:0;pointer-events:none}}

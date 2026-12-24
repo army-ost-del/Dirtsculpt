@@ -119,7 +119,7 @@
       cam.updateMatrixWorld();
       const back = 5.2, reach = 1 + (back + 1) / D, w = W / px, x0 = w / 2 - w / 2 * reach - .5, x1 = s.L / px - w / 2 + w / 2 * reach + .5, step = s.play ? small ? .2 : .15 : Math.max(.085, (x1 - x0) / 420), fine = s.play && small ? .2 : .12;
       xs.length = zs.length = 0; for (let x = x0; x <= x1 + step; x += step) xs.push(x);
-      for (let z = -back; z < -1.9; z += .22) zs.push(z); for (let z = -1.9; z < 2.6; z += fine) zs.push(z); for (let z = 2.6, d = .16; z < D * (s.play ? .72 : .6); z += d, d *= 1.07) zs.push(z);
+      for (let z = -back; z < -1.9; z += .22) zs.push(z); for (let z = -1.9; z < 2.6; z += fine) zs.push(z); for (let z = 2.6, d = .16; z < D * (s.play ? .72 : .82); z += d, d *= 1.07) zs.push(z);
       const nx = xs.length, nz = zs.length, idx = new Uint32Array((nx - 1) * (nz - 1) * 6); let q = 0;
       for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + nx; idx[q++] = a; idx[q++] = b; idx[q++] = a + 1; idx[q++] = a + 1; idx[q++] = b; idx[q++] = b + 1; }
       const g = new T.BufferGeometry(); g.setIndex(new T.BufferAttribute(idx, 1));

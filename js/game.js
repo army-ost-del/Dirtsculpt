@@ -54,7 +54,7 @@
   const title = e => e.id === 'spin' ? e.n * 180 : e.id === 'flip' || e.id === 'front' || TRICK[e.id]?.spin ? ['', '', 'Double ', 'Triple ', 'Quad '][Math.min(4, e.n)] + e.name : e.name;
   function chain() {
     if (g?.c && lesson >= 2) { const l = g.c.list.at(-1)?.id; if (lesson === 2 && TRICK[l]) help(2); else if (lesson === 3 && (l === 'spin' || l === 'flip' || l === 'front')) help(3); else if (lesson === 4 && l === 'man') help(4); }
-    const e = $('g-chain'), c = g?.c; if (!c || mode === 'build') { e.hidden = true; return; } e.hidden = false; const l = c.list.map(title);
+    const e = $('g-chain'), c = g?.c; if (!c || mode === 'build') { e.hidden = true; return; } e.hidden = false; $('g-pop').classList.remove('on'); const l = c.list.map(title);
     e.firstElementChild.textContent = (l.length > 4 ? '… + ' : '') + l.slice(-4).join(' + '); e.lastElementChild.textContent = `${money(c.pts)} × ${c.mult}`;
   }
   function bank(clean) {
@@ -331,7 +331,7 @@
   // coaching, one line at a time: it moves on when he has done the thing
   const COACH = [['Squeeze Pump down every backside. That is your speed.', 'Hold Space down every backside. That is your speed.'], ['Hold Pump up the face, let go right at the lip.', 'Hold Space up the face, let go right at the lip.'],
     ['In the air, flick the Pump pad for a trick. Let go to land.', 'In the air, press an arrow for a trick. Let go to land.'], ['Left thumb: side to side flips, up or down spins.', 'A and D flip. W and S spin.'],
-    ['Come down leaning back and ride it out on one wheel. The combo stays alive.', 'Come down holding A and ride it out on one wheel. The combo stays alive.'], ['Tap Pump in a manual to hop out into another trick.', 'Tap Space in a manual to hop out into another trick.']];
+    ['Land leaning back to manual. It keeps the combo alive.', 'Land holding A to manual. It keeps the combo alive.'], ['Tap Pump in a manual to hop out into another trick.', 'Tap Space in a manual to hop out into another trick.']];
   let lesson = 0; try { lesson = +localStorage.getItem('ds-lesson') || 0; } catch {}
   function help(n) { if (n !== undefined && n !== lesson || mode === 'build') return; if (n !== undefined) { lesson++; try { localStorage.setItem('ds-lesson', lesson); } catch {} } const l = COACH[lesson]; tip(l ? l[matchMedia('(pointer: coarse)').matches ? 0 : 1] : '', 14); }
 
