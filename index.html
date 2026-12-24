@@ -13,6 +13,9 @@
 <link rel="icon" href="img/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="script" href="js/ride.js">
+<link rel="preload" as="script" href="js/lib/three.min.js">
+<link rel="preload" as="script" href="js/lib/GLTFLoader.js">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
 <link rel="stylesheet" href="css/site.css">
 </head>
@@ -62,7 +65,6 @@
     <p id="g-pop" aria-live="polite"></p>
     <p id="g-tip"></p>
     <p id="g-chain" hidden><span></span><b></b></p>
-    <div id="g-bal" hidden aria-hidden="true"><i></i></div>
     <div id="g-stick" class="ridebar" role="group" aria-label="Lean and spin"><div><u data-l="-1">◀</u><u data-l="1">▶</u><u data-s="-1">⟲</u><u data-s="1">⟳</u><i></i></div><p><kbd>A D</kbd> flip <kbd>W S</kbd> spin</p></div>
     <div class="right ridebar"><button id="g-set" aria-pressed="false" aria-label="Second set of tricks"><b>More<br>tricks</b><kbd>Shift</kbd></button>
       <div id="g-pad" role="button" aria-label="Pump. In the air, flick for tricks"><b>Pump<kbd>Space</kbd></b><i data-d="u"></i><i data-d="r"></i><i data-d="d"></i><i data-d="l"></i></div></div>

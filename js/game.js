@@ -7,10 +7,10 @@
     gravity: 9, pump: 6.5, roll: .035, climb: .1, magnet: .24,         // no pedals and no brakes: slopes, Pump held on a downhill, rolling drag, the bit lost climbing without it, and how much a launch bends to find the landing
     crawl: 3, top: 13,                                   // he never stalls, and never gets silly
     window: .15, tilt: .15, pop: 1.5, charge: .3,         // the moments at the lip that count, how far leaning turns the launch, the kick for letting go of Pump there, how long to load it
-    flip: 8.4, spin: 5.2, spinHold: 10, snap: 25 * Math.PI / 180, slam: 1.4,        // turning speeds; a spin starts slow and winds up while held
+    flip: 8.4, spin: 5.2, spinHold: 10, rush: 13, snap: 25 * Math.PI / 180, slam: 3.4,        // turning speeds: a spin winds up while held, and rush is the fastest he will hurry to finish a turn. slam: how many extra gravities Pump adds in the air
     enter: .15, leave: .2,                                 // getting into a held trick, and the trip back to the bike
     clean: .35, wheel: .96, bail: 1.05,                    // landing within 20 degrees, one wheel to 55, bail past 60
-    hang: 1.5, hangMore: .45, steer: 5.2, sag: .55, hills: 1.6,                     // balance: how tippy, how much tippier each second, your push, the front end's weight, what slopes do
+    dead: .14, low: .12, high: .86, middle: .55,           // manuals: how far the stick moves before a wheel comes up, the lowest and highest angle it asks for, and how far above the axles he turns in a flip
     link: .4                                               // how long after a clean landing you can still pull into a manual and keep the combo
   };
   // flick the pad (or arrows): up, right, down, left. The second set sits behind the switch (or Shift)
@@ -25,11 +25,16 @@
   const norm = a => a - 2 * PI * Math.round(a / (2 * PI)), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
   // ---- what the player is asking for right now, whatever they play with
-  const key = {}, touch = {lean: 0, spin: 0, pump: false, dir: '', fresh: false}, pad = {lean: 0, spin: 0, pump: false, dir: '', mod: false}, ask = {lean: 0, spin: 0, pump: false, slam: false, dir: '', mod: false}, down = {};
+  const key = {}, touch = {lean: 0, pull: 0, spin: 0, pump: false, dir: '', fresh: false}, pad = {lean: 0, pull: 0, spin: 0, pump: false, dir: '', mod: false}, ask = {lean: 0, pull: 0, spin: 0, pump: false, slam: false, dir: '', mod: false}, down = {};
   let turnNo = 0; const SHOW = ['sm', 'bar', 'nh', 'whip', 'sm', 'td', 'bf', 'nac'];
-  function listen() {
+  let keyed = 0;
+  function listen(dt) {
     gamepad(); const k = n => key[n] ? 1 : 0;
     ask.lean = clamp(k('front') - k('back') + touch.lean + pad.lean, -1, 1); ask.spin = clamp(k('right') - k('left') + touch.spin + pad.spin, -1, 1);
+    // on the ground the same stick sets the angle of a manual (back) or nose manual (forward): 1 is as high as he can hold, past that he goes over.
+    // a key has no in-between, so it eases up to a comfortable angle; with Shift it pulls all the way
+    const kb = (k('front') - k('back')) * (key.mod ? 1.25 : .62); keyed += clamp(kb - keyed, -dt * 4.5, dt * 4.5); ask.pull = keyed + touch.pull + pad.pull;
+    ask.slam = !!(key.pump || pad.pump || touch.pump && !touch.dir);
     ask.pump = !!(key.pump || touch.pump || pad.pump); ask.dir = key.u ? 'u' : key.r ? 'r' : key.d ? 'd' : key.l ? 'l' : touch.dir || pad.dir; ask.mod = !!key.mod !== set2 || pad.mod;
   }
 
@@ -40,9 +45,9 @@
 
   function put(x, speed, fresh) {                                          // set him on his wheels at x
     const {r} = Dirt.now(), [y, a] = Dirt.rest(x);
-    Object.assign(r, {x, y, a, vy: 0, air: false, crouch: .4, fly: 0, hang: 1, trick: '', turn: 0, yaw: 0, man: 0, crash: 0, rag: null, k: rest0()});
+    Object.assign(r, {x, y, a, vy: 0, air: false, crouch: .4, fly: 0, hang: 1, trick: '', turn: 0, yaw: 0, man: 0, crash: 0, ox: 0, oy: 0, rag: null, k: rest0()});
     if (fresh) { g = {score: 0, tricks: 0, crashes: 0, long: 0, high: 0}; over = false; $('g-end').hidden = true; }
-    Object.assign(g, {y, u: speed, vx: 0, w: 0, rot: 0, yaw: 0, yw: 0, log: [], base: a, th: 0, up: 0, hop: 0, man: 0, side: 0, bal: 0, bv: 0, manT: 0, pull: 0, past: [], load: 0, full: 0, let: 9, was: false, cv: 0, t: '', cyc: 0, need: false, wait: 0, c: null, link: 0}); score(); chain();
+    Object.assign(g, {y, u: speed, vx: 0, w: 0, rot: 0, yaw: 0, yw: 0, log: [], base: a, th: 0, up: 0, hop: 0, man: 0, side: 0, face: 1, amt: 0, over: 0, manT: 0, slam: 0, ref: a, mid: 0, past: [], load: 0, full: 0, let: 9, was: false, cv: 0, t: '', cyc: 0, need: false, wait: 0, c: null, link: 0}); score(); chain();
   }
 
   // ---- combos: every trick adds points and one to the multiplier; nothing counts until he rides it out
@@ -51,7 +56,7 @@
     if (!e) c.list.push(e = {id, name, n: 0}); if (n > e.n) { if (!old) c.mult += n - e.n; c.pts += (n - e.n) * pts * (old ? .5 : 1); e.n = n; if (id !== 'man') g.tricks++; } chain();       // seen it already: half points, and no extra on the multiplier
     return e;
   }
-  const title = e => e.id === 'spin' ? e.n * 180 : e.id === 'flip' || e.id === 'front' || TRICK[e.id]?.spin ? ['', '', 'Double ', 'Triple ', 'Quad '][Math.min(4, e.n)] + e.name : e.name;
+  const title = e => e.id === 'spin' ? e.n * 360 : e.id === 'flip' || e.id === 'front' || TRICK[e.id]?.spin ? ['', '', 'Double ', 'Triple ', 'Quad '][Math.min(4, e.n)] + e.name : e.name;
   function chain() {
     if (g?.c && lesson >= 2) { const l = g.c.list.at(-1)?.id; if (lesson === 2 && TRICK[l]) help(2); else if (lesson === 3 && (l === 'spin' || l === 'flip' || l === 'front')) help(3); else if (lesson === 4 && l === 'man') help(4); }
     const e = $('g-chain'), c = g?.c; if (!c || mode === 'build') { e.hidden = true; return; } e.hidden = false; $('g-pop').classList.remove('on'); const l = c.list.map(title);
@@ -63,27 +68,28 @@
   }
 
   function land(s, sl) {
-    const {r, px} = s, k = r.k, off = norm(r.a - sl), half = Math.round(g.yaw / PI), crooked = Math.abs(g.yaw - half * PI), T = g.t && TRICK[g.t], c = Math.cos(sl), q = Math.sin(sl);
+    const {r, px} = s, k = r.k, off = norm(r.a - sl), crooked = Math.abs(norm(g.yaw)), T = g.t && TRICK[g.t], c = Math.cos(sl), q = Math.sin(sl);
     const busy = g.t && (T.spin ? k[g.t] % 1 > .08 && k[g.t] % 1 < .9 : k[g.t] > .3), quiet = Math.abs(g.rot) < 1.2 && Math.abs(ask.lean) < .3;       // hands off the lean, he rides out anything
     r.air = false; Dirt.dust(r.x, 8, g.vx * .2);
-    if (busy) return crash(s, 'Still in the trick', 'Let go sooner'); if (crooked > TUNE.snap) return crash(s, 'Landed sideways', 'Let go of the spin sooner');
+    if (busy) return crash(s, 'Still in the trick', 'Let go sooner'); if (crooked > TUNE.snap) return crash(s, crooked > 1.9 ? 'Landed backwards' : 'Landed sideways', 'Spin it earlier');
     if (Math.abs(off) > (quiet ? 1.5 : TUNE.bail)) return crash(s, '', off > 0 ? 'Too far forward' : 'Too far back');
-    g.long = Math.max(g.long, r.fly); g.yaw = ((half % 2) + 2) % 2 * PI; g.yw = 0; r.yaw = g.yaw; Object.assign(k, rest0()); g.t = ''; g.need = true;
+    g.long = Math.max(g.long, r.fly); g.yaw = norm(g.yaw); g.yw = 0; r.yaw = g.yaw; r.ox = r.oy = 0; Object.assign(k, rest0()); g.t = ''; g.need = true;
     const clean = Math.abs(off) < TUNE.clean; g.u = clamp((g.vx * c + r.vy * q) / px, 1.6, TUNE.top) * (1 - .25 * Math.max(0, Math.abs(off) - .2)) + (clean && g.c ? .5 : 0); if (g.hop) g.u = Math.max(g.u, g.from);
-    r.thud = Math.min(1, r.vy / (5 * px)); r.a = norm(r.a); g.base = r.a; r.fly = 0; g.rot = 0; g.hop = 0; g.up = 0; g.log = [];
-    if (!clean && !quiet && !over) { g.side = off < 0 ? 1 : -1; g.man = 1; g.th = Math.abs(r.a); g.bal = clamp((Math.abs(off) - .62) * .9, -.4, .4); g.bv = 0; g.manT = 0; add('man', off < 0 ? 'Manual' : 'Nose manual', 100, 1); }
+    r.thud = Math.min(1, r.vy / (5 * px)); r.a = norm(r.a); g.base = r.a; r.fly = 0; g.slam = 0; g.rot = 0; g.hop = 0; g.up = 0; g.log = [];
+    const way = over || Math.abs(ask.pull) < TUNE.dead ? 0 : -Math.sign(ask.pull);                    // still holding the stick over: he comes down on one wheel and stays there
+    if (way) { g.side = g.face = way; g.man = 1; g.th = clamp(-way * r.a, -.6, 1.2); g.over = 0; g.manT = 0; g.amt = Math.min(1, Math.abs(ask.pull)); if (g.c) add('man', way > 0 ? 'Manual' : 'Nose manual', 100, 1); }
     else if (g.c) { if (clean) g.link = TUNE.link; else bank(false); }
   }
   function crash(s, why, how) {
     const {r, px} = s, sl = Dirt.rest(r.x)[1], u = Math.max(2.5, ((r.air || g.vx ? g.vx : g.u * px) * Math.cos(sl) + r.vy * Math.sin(sl)) / px);           // he keeps the speed he came in with, along the dirt
-    r.hit = {vx: u * Math.cos(sl), vy: -u * Math.sin(sl), cause: why && why !== 'Looped out' ? 'bail' : norm(r.a - sl) > 0 ? 'bars' : 'loop'}; r.rag = null; r.air = false; r.man = 0; g.u = 0; r.crash = .001; g.crashes++; g.rot = 0; g.side = 0; g.c = null; chain(); meter(s);
+    r.hit = {vx: u * Math.cos(sl), vy: -u * Math.sin(sl), cause: why && why !== 'Looped out' && why !== 'Over the bars' ? 'bail' : norm(r.a - sl) > 0 ? 'bars' : 'loop'}; r.rag = null; r.air = false; r.man = 0; g.u = 0; r.crash = .001; g.crashes++; g.rot = 0; g.side = 0; g.c = null; chain();
     r.a = norm(r.a); Dirt.dust(r.x, 16, 40); pop(why || 'Crash', how, 1.4); }
 
   // is there an edge under him, or just a rounded roller?
   const lip = (x, px) => { const e = .15 * px; for (let q = x - e; q < x + .6 * px; q += e) if ((Dirt.at(q + e) - 2 * Dirt.at(q) + Dirt.at(q - e)) / e > .42) return true; return false; };
 
   // how far the front end has to come up, with one wheel at x, for the other wheel to clear the dirt in front of it
-  const clear = (x, px, f = 1) => { const b = 2 * Dirt.wb(), y = Dirt.hub(x); let a = 0; for (let i = 0; i < 3; i++) a = Math.max(a, Math.asin(clamp((y - Dirt.hub(x + f * b * Math.cos(a)) + .16 * px) / b, -1, .97))); return a; };
+  const clear = (x, px, f = 1, gap = .16) => { const b = 2 * Dirt.wb(), y = Dirt.hub(x); let a = 0; for (let i = 0; i < 3; i++) a = Math.max(a, Math.asin(clamp((y - Dirt.hub(x + f * b * Math.cos(a)) + gap * px) / b, -1, .97))); return a; };
 
   // the logo hangs in the open sky: under the buttons, above the hill, as big as that leaves room for
   let hung = '';
@@ -95,7 +101,7 @@
 
   function step(dt) {
     const s = Dirt.now(), {r, px, W, H, L, cam} = s; if (!g) return; hang(s);
-    listen();
+    listen(dt);
     if (popT > 0 && (popT -= dt) <= 0) $('g-pop').classList.remove('on');
     if (tipT > 0 && (tipT -= dt) <= 0) $('g-tip').style.opacity = 0;
     if (mode === 'build') {
@@ -106,7 +112,7 @@
       if (r.x > Math.min(cam.x + W + 1.2 * px, L - 8.5 * px) || r.x < cam.x - 2.5 * px) { put(Math.max(1.4 * px, cam.x - 1.2 * px), 8.5); }
       return;
     }
-    dt /= 2; for (let i = 0; i < 2; i++) ride(s, dt); dt *= 2; meter(s); stage(r);
+    dt /= 2; for (let i = 0; i < 2; i++) ride(s, dt); dt *= 2; stage(r);
     const vx = r.air ? g.vx : g.u * px, look = clamp(r.x - W * (W < H ? .27 : .31) + vx * .12, 0, L - W);
     cam.x += (look - cam.x) * Math.min(1, dt * 5);
     const room = 1.5 * px + 70, up = Math.max(0, room - r.y); cam.y += (up - cam.y) * Math.min(1, dt * (up > cam.y ? 7 : 3));
@@ -116,16 +122,10 @@
   let shown = '';
   function stage(r) { const n = (r.air ? 'air' : 'dirt') + +ask.mod; if (n === shown) return; shown = n; const p = $('g-pad'); p.classList.toggle('air', r.air); for (const e of p.querySelectorAll('[data-d]')) e.textContent = TRICK[SET[+ask.mod][e.dataset.d]].n; $('g-set').classList.toggle('two', ask.mod); $('g-set').setAttribute('aria-pressed', ask.mod); }
 
-  // the balance bar floats over his head while he is up on one wheel
-  function meter(s) {
-    const e = $('g-bal'), v = g && g.side && !s.r.crash && !s.r.air && mode === 'ride'; e.hidden = !v; if (!v) return;
-    e.style.transform = `translate(${clamp(s.r.x - s.cam.x, 80, s.W - 80)}px,${Math.max(110, s.r.y + s.cam.y - 2.35 * s.px)}px)`; e.firstElementChild.style.left = 50 + 46 * clamp(g.bal * g.side, -1, 1) * -1 + '%'; e.classList.toggle('hot', Math.abs(g.bal) > .6);
-  }
-
   function ride(s, dt) {
     const {r, px, L} = s, G = 9 * px * (r.air ? g.hop === 1 ? 17 / 9 : g.hop === 2 ? 13 / 9 : 1 : 1), bots = mode === 'build', lean = bots ? 0 : ask.lean, spin = bots ? 0 : ask.spin, held = !bots && ask.pump;
     if (r.crash) {
-      r.crash += dt; if (!held) g.fresh = true;
+      r.crash += dt; r.ox *= 1 - Math.min(1, dt * 6); r.oy *= 1 - Math.min(1, dt * 6); if (!held) g.fresh = true;
       if (r.rag) {                                                                    // Woodline's ragdoll is playing (js/rag.js): follow him until he comes to rest
         r.x = clamp(r.rag.x * px, 1.4 * px, L - 9 * px); if (r.rag.hit > 3 && !(g.puff > 0)) { Dirt.dust(r.x, 6 + r.rag.hit, 30); g.puff = .14; } g.puff -= dt;
         if (r.rag.done || r.crash > 4 || r.crash > .7 && held && g.fresh) put(again(r.x, px), 5); return;
@@ -140,7 +140,7 @@
     let tapped = false; if (held) { g.load = g.was ? g.load + dt : 0; g.airPress = g.was ? g.airPress : r.air; } else { if (g.was) { tapped = g.load < .2 && !g.airPress; g.full = Math.min(1, g.load / TUNE.charge); g.let = 0; } else g.let += dt; } g.was = held;
     const end = r.x > L - 8 * px;
     if (!r.air) {
-      const [, sl] = Dirt.rest(r.x), q = Math.sin(sl), up = g.side !== 0;
+      const [, sl] = Dirt.rest(r.x), q = Math.sin(sl), up = g.side !== 0; g.yaw *= Math.exp(-14 * dt); r.yaw = g.yaw;
       // speed comes from the dirt: gravity, and Pump held down a backside. In Sculpt mode he keeps his own steady pace so he can loop
       if (held && q > .1 && !lesson && (g.squeeze = (g.squeeze || 0) + dt) > .5) help(0);
       if (end) g.u += (-g.u * 1.6 + 5 * q) * dt;
@@ -154,30 +154,30 @@
       const y = g.y + vy * dt, log = g.log; log.push([dt, climb, g.u * px]); let t = 0; for (const e of log) t += e[0]; while (t > .07) t -= log.shift()[0];
       const top = Math.min(...log.map(e => e[1])), off = !hop && !end && y < y1 && top < -1.6 * px && climb > .76 * top && lip(x, px);
       if (hop || off) {
-        r.air = true; r.fly = 0; r.hang = 1; r.x = x; g.vx = v; g.hop = hop; g.rot = 0; g.yw = 0; g.w = hop ? -3 : 0; g.up = g.y - r.y; g.log = []; g.link = 0; g.need = false; g.f0 = g.y0 = 0; g.aim = null; g.way = 0; g.lead = g.yaw; const L0 = wound(1), S0 = wound(2);
+        r.air = true; r.fly = 0; r.hang = 1; r.x = x; g.vx = v; g.hop = hop; g.rot = 0; g.yw = 0; g.w = hop ? -3 : 0; g.up = g.y - r.y; g.log = []; g.link = 0; g.need = false; g.f0 = g.y0 = 0; g.way = 0; g.slam = 0; g.ref = r.a; g.mid = 0; const L0 = wound(1), S0 = wound(2);
         if (off) {                                                                    // the lip: lean turns the launch, letting go of Pump right here adds pop, and a wind-up carries over
           vy = top * 1.06; g.kick = false; const on = log.find(e => e[1] === top); g.vx = Math.sqrt(Math.max(.05 * on[2] ** 2, on[2] ** 2 - top * top)); g.lipA = Math.atan2(-top, g.vx);
-          const size = Math.hypot(g.vx, vy), at = Math.atan2(-vy, g.vx) - TUNE.tilt * L0; g.vx = size * Math.cos(at); vy = -size * Math.sin(at); if (Math.abs(L0) > .3 && 2 * -vy / G > .55) g.w = L0 * 4.6; g.free = Math.abs(L0) > .3; g.aim2 = g.free ? 0 : Dirt.far(x); g.v0 = 0;
+          const size = Math.hypot(g.vx, vy), at = Math.atan2(-vy, g.vx) - TUNE.tilt * L0; g.vx = size * Math.cos(at); vy = -size * Math.sin(at); if (Math.abs(L0) > .45 && 2 * -vy / G > .55) g.w = L0 * 4.6; g.free = Math.abs(L0) > .45; g.aim2 = g.free ? 0 : Dirt.far(x); g.v0 = 0;
         } else { g.vx += (hop === 1 ? 1.1 : .5) * px * clamp((9.5 - g.u) / 2.5, 0, 1) * Math.cos(sl); g.from = Math.min(g.u + .9, Math.max(g.u, 9)); }
-        if (Math.abs(S0) > .3) { g.yw = S0 * TUNE.spin; g.way = Math.sign(S0); g.aim = Math.round(g.yaw / PI) + g.way; } if (hop === 2 && lesson === 5) help(5); g.side = 0; r.vy = vy; if (off) kick(r, px); vy = r.vy; g.y += vy * dt;
+        if (Math.abs(S0) > .3) { g.yw = S0 * TUNE.spin; g.way = Math.sign(S0); } if (hop === 2 && lesson === 5) help(5); g.side = 0; r.vy = vy; if (off) kick(r, px); vy = r.vy; g.y += vy * dt;
       } else { r.x = x; g.y = y1; r.vy = climb; }
       if (!r.air) {
         const b = Dirt.wb(); g.base += norm(s1 - g.base) * Math.min(1, dt * 22);
-        // pull back and hold: up into a manual. Then it is a balancing act
-        g.pull = lean < -.5 && !end ? g.pull + dt : 0; if (!g.side && g.pull > .2 && !bots && !over) { g.side = 1; g.bal = -.25; g.bv = 0; g.manT = 0; g.th = Math.max(-g.base, g.th); g.easy = true; if (g.c) add('man', 'Manual', 100, 1); }
+        // one wheel up for exactly as long as the stick is held over, at the angle the stick asks for. Let go and he is back on two
+        const pull = bots || over || end ? 0 : ask.pull, far = Math.abs(pull), way = far < TUNE.dead ? 0 : -Math.sign(pull);
+        if (g.side && way !== g.side) { g.side = 0; if (g.c) g.link = Math.max(g.link, .12); }
+        if (!g.side && way && (g.man < .15 || g.face === way) && sl > -.5) { g.side = g.face = way; g.manT = 0; g.over = 0; if (g.man < .05) g.th = -way * g.base; if (g.c) add('man', way > 0 ? 'Manual' : 'Nose manual', 100, 1); }       // on a takeoff, leaning is for the launch
         if (g.side) {
-          g.manT += dt; if (lean > -.5) g.easy = false; const want = -lean * g.side * (g.easy ? .22 : 1), hang = Math.min(8, TUNE.hang + TUNE.hangMore * g.manT);       // + tips further over the wheel he is on, - sets the other one down
-          g.bv += (hang * g.bal + TUNE.steer * want - TUNE.sag + TUNE.hills * (sl - (g.sl0 ?? sl)) / dt * .06 * g.side) * dt; g.bv *= Math.exp(-2.4 * dt); g.bal += g.bv * dt;
-          if (g.manT > .5) { const e = g.c?.list.at(-1)?.id === 'man' ? g.c.list.at(-1) : add('man', g.side > 0 ? 'Manual' : 'Nose manual', 100, 1); e.name = g.side > 0 ? 'Manual' : 'Nose manual'; g.c.pts += 160 * dt; chain(); }
-          if (g.bal > 1) return crash(s, 'Looped out', g.side > 0 ? 'Ease forward to hold it' : 'Ease back to hold it');
-          if (g.bal < -1 || end) { g.side = 0; if (g.c) g.link = .12; }
+          g.manT += dt; g.amt = clamp((far - TUNE.dead) / (1 - TUNE.dead), 0, 1); g.over = Math.max(0, g.over + dt * (far > 1.02 ? .9 + 2 * Math.min(1, (far - 1) / .3) : -3));       // held past the balance point he tips, ease off and he saves it
+          if (g.manT > .5) { const n = g.side > 0 ? 'Manual' : 'Nose manual', l = g.c?.list.at(-1), e = l?.id === 'man' ? l : add('man', n, 100, 1); e.name = n; g.c.pts += 160 * g.amt * dt; chain(); }
+          if (g.over > 1) return g.side > 0 ? crash(s, 'Looped out', 'Pulled too far back') : crash(s, 'Over the bars', 'Pushed too far forward');
         }
-        g.sl0 = sl; if (g.link > 0 && !g.side && (g.link -= dt) <= 0) bank(true);
-        g.man += ((g.side ? 1 : 0) - g.man) * Math.min(1, dt * (g.side ? 11 : 7)); if (g.side) g.face = g.side;
+        if (g.link > 0 && !g.side && (g.link -= dt) <= 0) bank(true);
+        g.man += ((g.side ? 1 : 0) - g.man) * Math.min(1, dt * (g.side ? 13 : 14));
         if (g.man < .002) { g.man = 0; g.th = 0; r.a = g.base; r.y = g.y; }
         else {
-          const f = g.face, C = b * Math.cos(g.th), on = x - f * C; let to = .42 + .26 * g.bal - f * .45 * Dirt.rest(on)[1]; for (const t of f > 0 ? [0, .06, .12, .18] : [0, .05]) to = Math.max(to, clear(on + v * t, px, f) + .04);
-          g.th += (clamp(to, .18, 1.3) - g.th) * Math.min(1, dt * 9); if (g.man > .9) g.th = Math.max(g.th, Math.min(1.3, clear(x - f * b * Math.cos(g.th), px, f)));
+          const f = g.face, C = b * Math.cos(g.th), on = x - f * C; gap = .16 * Math.min(1, g.amt * 2.5); let to = TUNE.low + (TUNE.high - TUNE.low) * g.amt + g.over * .5 - f * .5 * Dirt.rest(on)[1]; for (const t of f > 0 ? [0, .06, .12, .18] : [0, .05]) to = Math.max(to, clear(on + v * t, px, f, gap));
+          g.th += (clamp(to, -.6, 1.35) - g.th) * Math.min(1, dt * 14); if (g.man > .9) g.th = Math.max(g.th, Math.min(1.35, clear(x - f * b * Math.cos(g.th), px, f, 0)));       // the wheel that is up never clips the next face
           const m = g.man * g.man * (3 - 2 * g.man); r.a = g.base + norm(-f * g.th - g.base) * m; r.y = g.y + (Dirt.hub(x - f * b * Math.cos(r.a)) - b * Math.sin(Math.abs(r.a)) * (Math.sign(-r.a) === f ? 1 : -1) - g.y) * m;
         }
       }
@@ -185,27 +185,33 @@
       const c = clamp((held ? .82 : .35) + bend / (.35 * px) + r.thud - (g.let < .25 && g.full > .4 ? .5 : 0), 0, 1); g.cv += ((c - r.crouch) * 260 - g.cv * 24) * dt; r.crouch = clamp(r.crouch + g.cv * dt, 0, 1);       // his legs are the suspension
     } else {
       if (!g.hop && r.fly < TUNE.window * .7) kick(r, px);
-      magnet(r, px, G, dt);
-      const drop = held && r.vy > 0 ? TUNE.slam : 1;                                    // Pump on the way down pulls him into the landing
+      // Pump in the air pulls him down, hard, for as long as it is held. Still holding it from the takeoff only counts once he is going long
+      const press = !bots && ask.slam && r.fly > .06 && (g.airPress || (g.aim2 ? g.down > g.aim2 + .3 * px : r.fly > .45)); g.slam = clamp(g.slam + (press ? dt / .16 : -dt / .08), 0, 1); if (g.slam === 1) help(6);
+      if (!g.slam) magnet(r, px, G, dt);
+      const drop = 1 + TUNE.slam * g.slam;
       r.fly += dt; r.vy += G * drop * dt; r.x += g.vx * dt; g.y += r.vy * dt; r.spin += g.vx / px * dt / .256 * (Math.cos(g.yaw) < 0 ? -1 : 1); g.man *= 1 - Math.min(1, dt * 6); g.up *= Math.exp(-9 * dt);
       const [y1, sl] = Dirt.rest(r.x); let t = 0, x = r.x, y = g.y, vy = r.vy;
-      while (t < 2 && y < Dirt.at(x) - .25 * px) { t += .03; x += g.vx * .03; vy += G * drop * .03; y += vy * .03; } g.t2 = t;                 // where he is going to come down
+      while (t < 2 && y < Dirt.at(x) - .25 * px) { t += .03; x += g.vx * .03; vy += G * drop * .03; y += vy * .03; } g.t2 = t; g.down = x;                 // where he is going to come down
       g.high = Math.max(g.high, (y1 - g.y) / px);
       // flips. A small air, or the last moment of a big one, only tips the bike: enough to set it down on one wheel
-      const ahead = Dirt.rest(x)[1], near = norm(ahead - r.a), glide = norm(Math.atan2(r.vy, g.vx) * .7 - r.a), off = t > .45 ? glide : near, lone = Math.abs(norm(g.rot)) < .9, turning = lean && (Math.abs(g.w) > 4 && !(t < .3 && lone) || t + r.fly > .62 && t > .34);
-      const w = turning ? lean * TUNE.flip : lean ? clamp((near + lean * .62) * 9, -7, 7) : Math.abs(off) < 1.5 ? clamp(off * 7, -7, 7) : g.w * (1 - dt);                                            // let go and he levels out by himself
+      const ahead = Dirt.rest(x)[1], near = norm(ahead - r.a), glide = norm(Math.atan2(r.vy, g.vx) * .7 - r.a), off = t > .45 ? glide : near, lone = Math.abs(norm(g.rot)) < .9, d = Math.sign(lean || g.rot || 1), rem = ((d * near) % (2 * PI) + 2 * PI) % (2 * PI), need = rem / Math.max(.05, t - .08);
+      const again = g.f0 && Math.abs(near) < .9 && 2 * PI / TUNE.rush > t - .1, turning = Math.abs(lean) > .45 && !again && (Math.abs(g.w) > 4 && !(t < .3 && lone) || t + r.fly > .62 && t > .34);          // no air left for another one: he spots the landing
+      // let go and he levels out, or carries a flip he is halfway through on round to the landing
+      const w = turning ? d * (.5 + .5 * Math.abs(lean)) * TUNE.flip * (Math.abs(g.rot) > 1.9 && need < TUNE.rush ? Math.max(1, need / TUNE.flip) : 1) : lean ? clamp((near + lean * .62) * 9, -7, 7) : Math.abs(g.rot) > 1.9 && Math.abs(near) > 1 && need < TUNE.rush ? d * Math.max(6, need) : Math.abs(off) < 2 ? clamp(off * 7, -7, 7) : g.w * (1 - dt);
       g.w += (w - g.w) * Math.min(1, dt * (turning ? 9 : 14)); r.a += g.w * dt; g.rot += g.w * dt; r.y = g.y - g.up;
+      // he turns around the middle of himself and the bike, not around the axles: the middle flies the smooth line and the wheels swing round it
+      g.ref += norm((t > .35 ? Math.atan2(r.vy, g.vx) * .7 : ahead) - g.ref) * Math.min(1, dt * 7); { g.mid += ((Math.abs(near) < 1.1 ? Math.min(1, t / .16) : 1) - g.mid) * Math.min(1, dt * 22); const m = TUNE.middle * px * g.mid; r.ox = m * (Math.sin(g.ref) - Math.sin(r.a)); r.oy = m * (Math.cos(r.a) - Math.cos(g.ref)); }
       const f = Math.floor(Math.abs(g.rot) / (2 * PI) + .14); if (f > g.f0) { g.f0 = f; add(g.rot < 0 ? 'flip' : 'front', g.rot < 0 ? 'Backflip' : 'Frontflip', 500, f); }
-      // spins: slow at first, faster the longer it is held. Let go and he carries on to the next half turn and catches it
-      if (spin) { if (g.way !== Math.sign(spin) || !g.yw) g.aim = Math.round(g.yaw / PI) + Math.sign(spin); g.yw += (spin * TUNE.spinHold - g.yw) * Math.min(1, dt * 3.2); if (Math.abs(g.yw) < TUNE.spin) g.yw = Math.sign(spin) * TUNE.spin; g.yaw += g.yw * dt; g.way = Math.sign(spin); }
-      else if (g.yw) { const d = Math.sign(g.yw); let to = d * Math.ceil((d * g.yaw - TUNE.snap) / PI) * PI; const far = (g.aim ?? 0) * PI; if (d * (far - to) > 0 && Math.abs(far - g.yaw) < TUNE.spinHold * (t - .06)) to = far;        // a tap is a whole 180, if there is air left for it
-        const gap = to - g.yaw, v = Math.min(Math.max(Math.abs(g.yw), TUNE.spin * .9, Math.abs(gap) / Math.max(.08, t - .1)), TUNE.spinHold * 1.1, 2.2 + Math.abs(gap) * 12) * Math.sign(gap || d); if (Math.abs(gap) <= Math.abs(v * dt) + .01) { g.yaw = to; g.yw = 0; } else g.yaw += v * dt; }
-      const h = Math.floor(Math.abs(g.yaw - g.lead) / PI + .14); if (h > g.y0) { g.y0 = h; add('spin', 'Spin', 150, h); } r.yaw = g.yaw;
-      r.crouch += ((lean ? .85 : .5) - r.crouch) * Math.min(1, dt * 7);
+      // spins are whole turns, so he always comes down facing forward. Hold for more; let go, or run low on air, and he hurries round to finish the one he is on
+      { const TAU = 2 * PI, room = Math.max(.04, t - .08); if (spin) g.way = Math.sign(spin); const e = g.way, on = e * g.yaw, done = Math.round(on / TAU) * TAU, square = Math.abs(on - done) < .3;
+        if (spin && !(square && TAU / TUNE.rush > room)) { const need = (Math.ceil((on + .3) / TAU) * TAU - on) / room; g.yw += (spin * TUNE.spinHold - g.yw) * Math.min(1, dt * 3.2); if (e * g.yw < TUNE.spin) g.yw = e * TUNE.spin; if (need < TUNE.rush && e * g.yw < need) g.yw = e * need; g.yaw += g.yw * dt; }
+        else if (g.yw) { const next = Math.ceil((on - .3) / TAU) * TAU, to = (next - on) / room < TUNE.rush ? next : done, gap = to - on, v = Math.min(TUNE.rush, Math.max(Math.abs(gap) / room, Math.min(Math.max(Math.abs(g.yw), TUNE.spin), 2.2 + Math.abs(gap) * 12))) * dt; if (Math.abs(gap) <= v + .01) { g.yaw = e * to; g.yw = 0; } else g.yaw += e * Math.sign(gap) * v; } }
+      const h = Math.floor(Math.abs(g.yaw) / (2 * PI) + .07); if (h > g.y0) { g.y0 = h; add('spin', 'Spin', 300, h); } r.yaw = g.yaw;
+      r.crouch += ((lean || g.slam > .3 ? .85 : .5) - r.crouch) * Math.min(1, dt * 7);
       tricks(r, dt, t, bots); r.man = 0;
-      if (g.y >= y1) { g.y = r.y = y1; land(s, sl); }
+      if (g.y >= y1) { g.y = r.y = y1; const o = [r.ox, r.oy]; land(s, sl); if (r.crash) [r.ox, r.oy] = o; }
     }
-    r.man = r.air || r.crash ? 0 : g.man * (g.face || 1);
+    r.man = r.air || r.crash ? 0 : g.man * g.face * (.45 + .55 * (g.amt || 0));
   }
 
   // Close enough is good enough: a launch that would come down near the landing is eased onto it
@@ -243,7 +249,7 @@
   function finish() {
     over = true; tip(''); $('g-pop').classList.remove('on'); const n = Math.round(g.score / 10) * 10, record = n > best; if (record) { best = n; try { localStorage.setItem('ds-best2', n); } catch {} }
     const e = $('g-end'); e.querySelector('h2').textContent = record ? 'New best' : g.crashes ? 'Run done' : 'Clean run';
-    $('g-bal').hidden = true; e.querySelector('p').textContent = `${n.toLocaleString('en-US')} points, ${g.tricks} trick${g.tricks === 1 ? '' : 's'}, ${g.crashes} crash${g.crashes === 1 ? '' : 'es'}, longest air ${g.long.toFixed(1)} seconds`; score(); e.hidden = false; $('g-again').focus({preventScroll: true});
+    e.querySelector('p').textContent = `${n.toLocaleString('en-US')} points, ${g.tricks} trick${g.tricks === 1 ? '' : 's'}, ${g.crashes} crash${g.crashes === 1 ? '' : 'es'}, longest air ${g.long.toFixed(1)} seconds`; score(); e.hidden = false; $('g-again').focus({preventScroll: true});
   }
 
   function turn(m) {
@@ -251,7 +257,7 @@
     $('g-ride').setAttribute('aria-pressed', m === 'ride'); $('g-build').setAttribute('aria-pressed', m === 'build');
     box.querySelectorAll('.ridebar').forEach(e => { e.hidden = m !== 'ride'; }); box.querySelectorAll('.buildbar').forEach(e => { e.hidden = m !== 'build'; });
     $('g-end').hidden = true; $('g-pop').classList.remove('on');
-    quiet(); g.c = null; g.side = 0; chain(); $('g-bal').hidden = true; const seen = s.r.x > s.cam.x && s.r.x < s.cam.x + s.W && !s.r.crash;
+    quiet(); g.c = null; g.side = 0; chain(); const seen = s.r.x > s.cam.x && s.r.x < s.cam.x + s.W && !s.r.crash;
     if (m === 'build') { if (over) put(s.cam.x + 1.4 * s.px, 5.6, true); tip('Drag to sculpt while Ekim rides it. Drag the sky or use the arrows to move along the course.', 6); }
     else { if (over || !seen) { const x = clamp(s.cam.x + s.W * .16, 1.4 * s.px, s.L - 16 * s.px); put(x, x < 4 * s.px ? 1.6 : 5.6, over); } help(); }
   }
@@ -300,9 +306,10 @@
   const st = $('g-stick').firstElementChild, knob = st.querySelector('i'), mark = (x = 0, y = 0) => { knob.style.transform = `translate(${x}px,${y}px)`; for (const b of st.querySelectorAll('u')) b.classList.toggle('down', b.dataset.s ? +b.dataset.s === touch.spin : Math.sign(touch.lean) === +b.dataset.l); };
   thumb($('g-stick'), (_, first, ev) => {
     const b = st.getBoundingClientRect(), R = b.width * .36; let x = ev.clientX - b.left - b.width / 2, y = ev.clientY - b.top - b.height / 2; const far = Math.hypot(x, y); if (far > R) { x *= R / far; y *= R / far; }
+    const raw = (ev.clientX - b.left - b.width / 2) / R; touch.pull = Math.sign(raw) * (Math.min(1, Math.abs(raw)) + Math.max(0, Math.abs(raw) - 1.35));       // rim of the stick: as high as he holds. Dragged clear off the pad: over he goes
     const out = far > R * .3, f = clamp(Math.abs(x) / R * 1.15, 0, 1) * Math.sign(x);
     touch.lean = out && Math.abs(x) > Math.abs(y) * .5 ? f : 0; touch.spin = out && Math.abs(y) > Math.abs(x) * .7 ? Math.sign(y) : 0; mark(x, y);
-  }, () => { touch.lean = touch.spin = 0; mark(); });
+  }, () => { touch.lean = touch.pull = touch.spin = 0; mark(); });
   // right thumb: Pump on the dirt. In the air, a direction is a trick
   let from0 = [0, 0], air0 = false;
   thumb($('g-pad'), ([x, y, w], first) => {
@@ -310,7 +317,7 @@
     touch.dir = far ? Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'r' : 'l' : dy > 0 ? 'd' : 'u' : ''; touch.pump = true; $('g-pad').classList.add('down');
   }, () => { touch.pump = false; touch.dir = ''; $('g-pad').classList.remove('down'); });
   $('g-set').addEventListener('pointerdown', e => { e.preventDefault(); set2 = !set2; }); $('g-set').addEventListener('click', e => { if (!e.detail) set2 = !set2; });
-  function quiet() { for (const k in down) down[k] = false; for (const k in key) key[k] = false; touch.lean = touch.spin = 0; touch.pump = false; touch.dir = ''; mark(); $('g-pad').classList.remove('down'); }
+  function quiet() { for (const k in down) down[k] = false; for (const k in key) key[k] = false; touch.lean = touch.pull = touch.spin = 0; touch.pump = false; touch.dir = ''; mark(); $('g-pad').classList.remove('down'); }
 
   const KEYS = {a: 'back', d: 'front', q: 'left', e: 'right', ' ': 'pump', w: 'left', s: 'right', ArrowUp: 'u', ArrowRight: 'r', ArrowDown: 'd', ArrowLeft: 'l', Shift: 'mod'};
   addEventListener('keydown', e => {
@@ -325,13 +332,14 @@
   function gamepad() {
     let p = null; try { p = [...navigator.getGamepads()].find(Boolean); } catch {}
     const b = i => !!p?.buttons[i]?.pressed, ax = i => p?.axes[i] || 0, X = ax(2), Y = ax(3), far = Math.hypot(X, Y) > .5;
-    pad.lean = Math.abs(ax(0)) > .2 ? ax(0) : 0; pad.spin = (b(7) ? 1 : 0) - (b(6) ? 1 : 0); pad.pump = b(0); pad.mod = b(4) || b(5);
+    pad.lean = Math.abs(ax(0)) > .2 ? ax(0) : 0; pad.pull = Math.abs(ax(0)) > .1 ? ax(0) / .93 : 0; pad.spin = (b(7) ? 1 : 0) - (b(6) ? 1 : 0); pad.pump = b(0); pad.mod = b(4) || b(5);
     pad.dir = far ? Math.abs(X) > Math.abs(Y) ? X > 0 ? 'r' : 'l' : Y > 0 ? 'd' : 'u' : b(12) ? 'u' : b(15) ? 'r' : b(13) ? 'd' : b(14) ? 'l' : '';
   }
   // coaching, one line at a time: it moves on when he has done the thing
   const COACH = [['Squeeze Pump down every backside. That is your speed.', 'Hold Space down every backside. That is your speed.'], ['Hold Pump up the face, let go right at the lip.', 'Hold Space up the face, let go right at the lip.'],
     ['In the air, flick the Pump pad for a trick. Let go to land.', 'In the air, press an arrow for a trick. Let go to land.'], ['Left thumb: side to side flips, up or down spins.', 'A and D flip. W and S spin.'],
-    ['Land leaning back to manual. It keeps the combo alive.', 'Land holding A to manual. It keeps the combo alive.'], ['Tap Pump in a manual to hop out into another trick.', 'Tap Space in a manual to hop out into another trick.']];
+    ['On the ground, stick back is a manual, forward a nose manual. The bike follows your thumb.', 'On the ground, hold A to manual, D to nose manual. Let go for two wheels.'], ['Tap Pump in a manual to hop out into another trick.', 'Tap Space in a manual to hop out into another trick.'],
+    ['Going long? Hold Pump in the air to pull down onto the landing.', 'Going long? Hold Space in the air to pull down onto the landing.']];
   let lesson = 0; try { lesson = +localStorage.getItem('ds-lesson') || 0; } catch {}
   function help(n) { if (n !== undefined && n !== lesson || mode === 'build') return; if (n !== undefined) { lesson++; try { localStorage.setItem('ds-lesson', lesson); } catch {} } const l = COACH[lesson]; tip(l ? l[matchMedia('(pointer: coarse)').matches ? 0 : 1] : '', 14); }
 

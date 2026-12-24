@@ -12,7 +12,7 @@
   const crewFiles = ['bike', 'ekim'].map(n => load(`models/${n}.js`)); crewFiles.forEach(p => p.catch(() => {}));
   // light = 0 is the full picture; 1 is a gentler second try if the graphics card gives up on the first
   const begin = light => wait.then(() => build(light)).catch(say);
-  begin(0);
+  let tries = 0; begin(0);
 
   const noise = (() => {                                                  // smooth value noise, 0 to 1
     const f = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -142,8 +142,10 @@
       tufts = new T.InstancedMesh(blades, turf, spots.length); tufts.frustumCulled = false; tufts.receiveShadow = true; scene.add(tufts);
       // sun covers the whole strip
       const C = sun.shadow.camera; C.left = -M.half * .86 - 1; C.right = -C.left; C.top = s.play ? 10 : 7; C.bottom = -7; C.near = .5; C.far = 60 + w; C.updateProjectionMatrix();
-      const d = Math.min(2, devicePixelRatio || 1, Math.sqrt(MOST / (W * H))) * quality; gl.setPixelRatio(d); gl.setSize(W, H, false);
+      sharp(s);
     }
+    // how fine a picture to draw. A slow device gets fewer pixels, but never so few that the dirt turns to mush
+    const sharp = ({W, H}) => { const full = Math.min(2, devicePixelRatio || 1, Math.sqrt(MOST / (W * H))); gl.setPixelRatio(Math.max(Math.min(full, 1.15), full * quality)); gl.setSize(W, H, false); };
 
     const O = new T.Object3D(); let woods = 0;
     function mould(s) {                                                    // lay the dirt over the current line
@@ -246,7 +248,7 @@
         const held = r.air && !r.k ? smooth(.04, .34, f) * (1 - smooth(.66, .95, f)) : 0, {sm, nh, td, tb, bar = 0, whip = 0, bf = 0, nac = 0} = r.k || {sm: t === 'super' ? held : 0, nh: t === 'nohand' ? held : 0, td: t === 'tabletop' ? held : 0, tb: t === 'toboggan' ? held : 0}, mix = (a, b, q = sm) => a + (b - a) * q;
         const spin1 = q => { q %= 1; return q * q * (3 - 2 * q) * .5 + q * .5; }, bell = q => q % 1 ? Math.min(1, Math.min(q % 1, 1 - q % 1) * 6) : 0, TAU = Math.PI * 2, ab = bell(bar), aw = bell(whip), af = bell(bf), loose = Math.max(nh, ab, af), kicks = Math.max(aw, af);     // spinning tricks: how far round, and how far off the bike
         body.rotation.y = Math.PI / 2 + (r.yaw || 0); const fwd = Math.cos(r.yaw || 0);
-        rig.position.set(r.x / px, (s.H - r.y + (r.lift || 0)) / px, 0); rig.rotation.set(0, 0, -r.a - (r.turn || 0));
+        rig.position.set((r.x + (r.ox || 0)) / px, (s.H - r.y - (r.oy || 0) + (r.lift || 0)) / px, 0); rig.rotation.set(0, 0, -r.a - (r.turn || 0));
         tilt.rotation.set(t === 'table' ? -1.0 * e : t === 'whip' ? -.25 * e : 0, t === 'whip' ? -.75 * e : t === 'table' ? .22 * e : 0, 0);
         const steer = (t === 'bars' ? .8 * e : t === 'table' ? -.5 * e : t === 'whip' ? .5 * e : 0) + 1.6 * td + 1.35 * tb - .45 * nac + TAU * spin1(bar);
         fork.quaternion.copy(fork0).multiply(q1.setFromAxisAngle(steerAxis, steer));
@@ -362,10 +364,10 @@
 
     // ---- one frame
     const tint = new T.Vector3(), haze = new T.Color();
-    let quality = 1, was = 0, frames = 0, slow = 0, last = 0, pave = 0, prev = '';
+    let quality = 1, was = 0, frames = 0, slow = 0, last = 0, good = 0, pave = 0, prev = '';
     function frame(t) {
       const s = Dirt.now(); if (!s.W) return;
-      const size = `${s.W}|${s.H}|${s.L}|${s.px}|${s.base}|${quality}`; let dirty = false; if (size !== sig) { sig = size; layout(s); dirty = true; }
+      const size = `${s.W}|${s.H}|${s.L}|${s.px}|${s.base}`; let dirty = false; if (size !== sig) { sig = size; layout(s); dirty = true; }
       const first = !prev, ease = prev ? 1 - Math.exp(-Math.min(.5, Math.max(0, t - was)) * 5) : 1; was = t; U.uPave.value += ((s.kind === 'pump' ? 1 : 0) - U.uPave.value) * ease;
       const mud = DIRT[s.soil]; tint.set(...mud.tint); U.uTint.value.lerp(tint, ease * .6 + (ease === 1 ? .4 : 0)); U.uMix.value += (mud.mix - U.uMix.value) * (ease === 1 ? 1 : ease * .6); haze.set(mud.chip).multiplyScalar(.72);
       const w = s.kind === 'trail' ? 1 : 0; if (Math.abs(w - woods) > .004) { woods = Math.abs(w - woods) < .02 ? w : woods + (w - woods) * ease; dirty = true; M.was = null; } U.uWoods.value = woods; prev = s.kind;
@@ -381,10 +383,13 @@
       flecks.forEach((m, i) => { const q = s.motes[i]; if (!q) return; m.position.set(cx + ((q[0] + t * 9 * q[2]) % s.W) / s.px, cy + (s.H - q[1] - Math.sin(t * .7 + q[3]) * 8) / s.px, 1); m.scale.setScalar(.035 * q[2]); });
       gl.render(scene, cam);
       // if a device cannot keep up, draw fewer pixels
-      const now = performance.now(); if (last && now - last < 400) { frames++; slow += now - last; if (frames === 50) { if (slow / 50 > 30 && quality > .5) quality *= .72; frames = slow = 0; } } last = now;
+      // (one stutter while things load does not count, and a device that catches up gets its sharp picture back)
+      const now = performance.now(); if (dirty) frames = slow = 0; else if (last && now - last < 120) { frames++; slow += now - last; if (frames === 90) { const ms = slow / 90, q = quality; if (ms > 32) { quality = Math.max(.55, quality * .8); good = -4; } else if (ms < 19 && quality < 1 && ++good > 2) { quality = Math.min(1, quality * 1.2); good = 0; } if (q !== quality) sharp(s); frames = slow = 0; } } last = now;
     }
     // The card gave up: show the simple drawing, and try once more with a lighter picture
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); Dirt.paint(null); cv.remove(); note(light ? 'the graphics card stopped the 3D picture twice' : 'the graphics card stopped, trying a lighter picture'); if (!light) setTimeout(() => begin(1), 1200); });
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); Dirt.paint(null); cv.remove(); gl.dispose(); note('the graphics card stopped, bringing the 3D picture back');
+      // phones do this when a tab goes to the back: wait until the page is in front again, then start over with a lighter picture
+      const back = () => { if (document.visibilityState !== 'visible') return document.addEventListener('visibilitychange', back, {once: true}); if (++tries <= 6) setTimeout(() => begin(1), 700 * tries); }; back(); });
     frame(performance.now() / 1000); if (gl.getContext().isContextLost()) return;
     flat.after(cv); Dirt.paint(frame); if (light) note(''); requestAnimationFrame(() => { cv.classList.add('on'); cv.style.opacity = 1; });
   }
