@@ -36,12 +36,28 @@
     <h1>World-class places to ride, built for everyone</h1>
     <div id="menu" tabindex="-1" role="group" aria-labelledby="ask"></div>
   </div>
+  <button class="btn" id="play2">Play the dirt game</button>
   <div class="plate">
     <button id="still" aria-label="Pause the background video"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="on" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="off" d="M4 2l14 8-14 8z"/></svg></button>
     <h2 id="tname"></h2>
     <p id="tline"></p>
     <div id="top3"></div>
-    <p class="row"><a class="btn" href="#builds" id="tgo"></a><a class="ghost" href="#start" id="tplan" hidden>Start this build</a><button class="ghost" id="reset" hidden>Reset the dirt</button><span class="hint" id="hint">Drag the dirt to shape your own line</span></p>
+    <p class="row"><a class="btn" href="#builds" id="tgo"></a><a class="ghost" href="#start" id="tplan" hidden>Start this build</a><button class="ghost" id="play">Play the dirt game</button><button class="ghost" id="reset" hidden>Reset the dirt</button><span class="hint" id="hint">Drag the dirt to shape your own line</span></p>
+  </div>
+  <div id="game" role="group" aria-label="Dirt game" hidden>
+    <div class="top">
+      <button id="g-x" aria-label="Leave the game">✕</button>
+      <div class="modes" role="group" aria-label="Mode"><button id="g-ride" aria-pressed="true">Ride</button><button id="g-build" aria-pressed="false">Build</button></div>
+      <button id="g-top" aria-label="Start again from the top">↺</button>
+      <p id="g-score" class="ridebar"><b>0</b><span></span></p>
+      <label class="buildbar"><select id="g-line" aria-label="Shapes on the course"></select></label>
+    </div>
+    <p id="g-pop" aria-live="polite"></p>
+    <p id="g-tip"></p>
+    <div class="lean ridebar"><button data-k="back" aria-label="Lean back">◀</button><button data-k="front" aria-label="Lean forward">▶</button></div>
+    <div class="pad ridebar"><button data-k="y" class="y">Y<i>No-hander</i></button><button data-k="x" class="x">X<i>Turndown</i></button><button data-k="b" class="b">B<i>Toboggan</i></button><button data-k="a" class="a">A<i>Hop, Superman</i></button></div>
+    <div class="pan buildbar"><button data-k="back" aria-label="Look back down the course">◀</button><button data-k="front" aria-label="Look ahead on the course">▶</button></div>
+    <div id="g-end" hidden><h2>Clean run</h2><p></p><button class="btn" id="g-again">Ride again</button><button class="ghost" id="g-shape">Shape the course</button></div>
   </div>
 </section>
 
@@ -136,6 +152,7 @@
   <p><a href="tel:+14845156095">(484) 515-6095</a><br><a href="mailto:dave@dirtsculpt.com">dave@dirtsculpt.com</a></p>
   <p><a href="https://www.instagram.com/dirtsculptllc/">Instagram</a><br><a href="https://www.facebook.com/DirtSculpt-LLC-391475134628247/">Facebook</a></p>
   <p><a href="https://www.youtube.com/@dirtsculpt9863/videos">YouTube</a><br><a href="http://dirtsculpt.bigcartel.com/">Shop</a></p>
+  <p class="credit">The rider, bike and dirt come from the game Woodline. Bike model: <a href="https://vinish.dev/free-3d-models/">BMX Bike by vinish.dev</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, recolored and simplified.</p>
 </footer>
 
 <dialog id="dlg" aria-labelledby="d-n">
@@ -149,5 +166,6 @@
 <script src="js/dirt.js"></script>
 <script src="js/sky.js"></script>
 <script src="js/site.js"></script>
+<script src="js/game.js"></script>
 </body>
 </html>
