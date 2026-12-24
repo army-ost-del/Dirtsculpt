@@ -230,6 +230,7 @@
         const neck = at(6), n0 = inBody(B.Neck, V()), h0 = inBody(B.Head, V()).sub(n0).normalize(), h1 = neck.sub(n0).normalize(), nod = new T.Quaternion().setFromUnitVectors(h0, h1), ang = 2 * Math.acos(Math.min(1, Math.abs(nod.w))); if (ang > .8) nod.slerp(new T.Quaternion(), 1 - .8 / ang); twist(B.Neck, nod);
         LIMB.forEach((m, i) => { aim(m.arm, m.fore, at(7 + i)); aim(m.fore, m.hand, at(9 + i)); aim(m.up, m.leg, at(11 + i)); aim(m.leg, m.foot, at(13 + i)); });
       }
+      let back = 0;
       return s => {
         if (s.r.crash && s.r.k && rig.userData.on) return tumble(s);
         limp = null; s.r.rag = null; rig.userData.on = true;
@@ -250,6 +251,8 @@
         // hips: up and forward when he stands tall, back and down when he soaks up the dirt
         const rise = Math.max(-.3, Math.min(.8, -Math.sin(r.a))) * (r.air && r.k ? .3 : 1), H0 = B.Hips;
         let hipY = .99 - .27 * c, hipZ = -.20 - .16 * c + rise * .16, lean = .70 + .26 * c + rise * .45;
+        // manual: hips back over the rear wheel, arms long
+        back += ((r.man || 0) - back) * .18; hipY = mix(hipY, .90 - .1 * c, back); hipZ = mix(hipZ, -.47, back); lean = mix(lean, .78, back);
         hipY = mix(mix(mix(hipY, .92, nh), .88, td), .92, tb); hipZ = mix(mix(hipZ, -.12, nh), -.50, tb); lean = mix(mix(lean, .55, nh), .95, tb);
         let y = mix(hipY, 1.0) + .10 * Math.sin(Math.PI * sm), z = mix(hipZ, -.42);
         H0.position.set(0, y / SC, z / SC); H0.updateMatrixWorld(true);

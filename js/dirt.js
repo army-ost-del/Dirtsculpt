@@ -189,7 +189,7 @@ const Dirt = (() => {
     // for js/game.js
     enter(k, step, turned) { play = true; drive = step; aim = turned; cam.x = cam.y = 0; puffs = []; L = 0; kind = k; size(); if (kept?.k === k) { const f = S / kept.S; h = h.map((_, j) => { const q = Math.min(kept.h.length - 1.001, j / f), i = q | 0; return (kept.h[i] + (kept.h[i + 1] - kept.h[i]) * (q - i)) * f; }); goal = h.slice(); edited = true; onEdit(true); } go(); },
     leave(k) { if (edited) kept = {k: kind, S, h: goal.slice()}; edited = false; onEdit(false); play = false; drive = null; aim = null; cam.x = cam.y = 0; puffs = []; r.k = null; r.turn = 0; r.crash = 0; r.air = false; kind = k; W = 0; L = 0; size(); go(); },
-    lay(k) { kept = null; lay(k); }, rest, at, wr, wb, cam, grabbing: () => grab !== null, near,
+    lay(k) { kept = null; lay(k); }, rest, at, hub, wr, wb, cam, grabbing: () => grab !== null, near,
     dust(x, n, v = 0) { for (let i = 0; i < n; i++) puffs.push({x: x + (Math.random() - .5) * 2 * wb(), y: at(x) - 2, l: 1, vx: v + (Math.random() - .5) * 90, z: Math.random() - .5}); },
     set(k, now) { pace = k === 'flat' ? 3 : kind === 'flat' ? 4 : 7; kind = k; goal = shape(k); if (now) { h = goal.slice(); r.x = W * (W < 1000 ? .1 : .5); [r.y, r.a] = rest(r.x); r.vy = 0; } edited = false; onEdit(false); go(); },
     onEdit(f) { onEdit = f; },
