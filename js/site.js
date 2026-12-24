@@ -1,0 +1,170 @@
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const keys = Object.keys(TERRAIN), img = f => `img/${f}.webp`;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const me = {who: '', terrain: 'all', near: ''};  // what the visitor told us in the opening
+  const opts = (o, blank, last) => (last ? '' : `<option value="">${blank}</option>`) + Object.entries(o).map(([k, v]) => `<option value="${k}">${v}</option>`).join('') + (last ? `<option value="">${blank}</option>` : '');
+  const names = Object.fromEntries(keys.map(k => [k, TERRAIN[k].name]));
+
+  $('tabs').innerHTML = keys.map(k => `<button type="button" data-k="${k}">${names[k]}</button>`).join('');
+  $('area').innerHTML = opts(AREA, 'Everywhere');
+  $('p-w').innerHTML = opts(WHO, 'Not sure yet', true);
+  $('p-t').innerHTML = keys.slice(1).map(k => `<option value="${k}">${names[k]}</option>`).join('') + '<option value="all">Not sure yet</option>';
+
+  /* The opening: three picks, then a setup menu that stays editable */
+  const ASK = [
+    {key: 'who', q: 'Who are you building for?', list: {...WHO, '': 'Just looking around'},
+     name: 'Golden hour at Woodward', line: 'You’re flying over DirtSculpt’s new skills park lines at Woodward, Pennsylvania. Three quick picks shape the rest of this page around your project.'},
+    {key: 'terrain', q: 'What do you want to ride?', list: {pump: names.pump, jump: names.jump, trail: names.trail, park: names.park, race: names.race, all: 'A bit of everything'},
+     name: 'Pick your terrain', line: 'The dirt below takes the shape of whatever you point at.'},
+    {key: 'near', q: 'Where’s the site?', list: {...AREA, '': 'Not sure yet'},
+     name: 'Almost there', line: 'Builds in the same area move to the front.'}
+  ];
+  let at = 0;
+  const plate = (n, l) => { $('tname').textContent = n; $('tline').textContent = l; };
+  function step(i, focus) {
+    at = i; const done = i >= ASK.length, a = ASK[i];
+    $('tgo').textContent = done ? 'See your builds' : 'Skip to the builds';
+    $('menu').classList.toggle('done', done); $('tplan').hidden = !done; $('hint').classList.toggle('gone', done); $('top3').innerHTML = '';
+    if (done) {
+      $('menu').innerHTML = `<div id="ask">Your build</div>` + [['who', 'For', opts(WHO, 'Everyone')], ['terrain', 'Terrain', keys.map(k => `<option value="${k}">${names[k]}</option>`).join('')], ['near', 'Where', opts(AREA, 'Anywhere')]]
+        .map(([k, l, o]) => `<div class="step set"><label for="s-${k}">${l}</label><button type="button" data-d="-1" aria-label="Previous">◀</button><select id="s-${k}" data-key="${k}">${o}</select><button type="button" data-d="1" aria-label="Next">▶</button></div>`).join('') + '<div class="mini"><button data-go="0">Start over</button></div>';
+      for (const k in me) $('s-' + k).value = me[k];
+      summary();
+    } else {
+      $('menu').innerHTML = `<div id="ask">${a.q}<span>${i + 1} of ${ASK.length}</span></div>` + Object.entries(a.list).map(([k, v]) => `<button class="opt" data-v="${k}">${v}</button>`).join('') + (i ? `<div class="mini"><button data-go="${i - 1}">Back</button></div>` : '');
+      plate(a.name, a.line);
+      if (focus !== 'key' && a.key !== 'terrain') $('menu').querySelector('.opt').classList.add('lit');
+    }
+    if (focus) (focus === 'key' ? $('menu').querySelector('.opt,select') : $('menu')).focus({preventScroll: true});
+  }
+  function summary() {
+    const T = TERRAIN[me.terrain], best = ranked().filter(b => b.ph).slice(0, 3);
+    plate(T.name, T.line);
+    $('top3').innerHTML = best.map(b => `<button data-i="${b.i}">${esc(b.n)}</button>`).join('');
+  }
+  function apply() {
+    document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === me.terrain));
+    const T = TERRAIN[me.terrain];
+    $('facts').innerHTML = [['Good fit for', T.who], ['Made from', T.made], ['What you get', T.get]].map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('');
+    $('p-t').value = me.terrain; $('p-w').value = me.who;
+    builds(); mail();
+  }
+  $('menu').addEventListener('click', e => {
+    const o = e.target.closest('.opt'), g = e.target.closest('[data-go]');
+    if (g) return step(+g.dataset.go, e.detail ? 'point' : 'key');
+    if (!o) return;
+    const key = ASK[at].key; me[key] = o.dataset.v;
+    if (key === 'terrain') Dirt.set(me.terrain);
+    Sky.surge(); apply(); step(at + 1, e.detail ? 'point' : 'key');
+  });
+  $('menu').addEventListener('change', e => { const k = e.target.dataset.key; if (!k) return; me[k] = e.target.value; if (k === 'terrain') Dirt.set(me.terrain); Sky.surge(); apply(); summary(); });
+  $('menu').addEventListener('keydown', e => {
+    const o = e.target.closest('.opt'), d = {ArrowDown: 1, ArrowUp: -1}[e.key]; if (!o || !d) return;
+    e.preventDefault(); const all = [...$('menu').querySelectorAll('.opt')]; all[(all.indexOf(o) + d + all.length) % all.length].focus();
+  });
+  // Pointing at a terrain previews it in the dirt
+  let shown = 'all';
+  const peek = e => {
+    const o = e.target.closest?.('.opt'); if (!o) return;
+    $('menu').querySelector('.lit')?.classList.remove('lit');
+    if (ASK[at]?.key !== 'terrain' || o.dataset.v === shown) return;
+    shown = o.dataset.v; Dirt.set(shown); plate(names[shown], TERRAIN[shown].line);
+  };
+  $('menu').addEventListener('mouseover', peek); $('menu').addEventListener('focusin', peek);
+  $('top3').addEventListener('click', e => { const i = e.target.dataset.i; if (i) open(BUILDS[i]); });
+  const pick = k => { me.terrain = k; Dirt.set(k); apply(); if (at >= ASK.length) { $('s-terrain').value = k; summary(); } };
+  $('tabs').addEventListener('click', e => { const k = e.target.dataset.k; if (k) pick(k); });
+  Dirt.onEdit(on => { $('reset').hidden = !on; $('hint').hidden = on; });
+  $('reset').onclick = () => Dirt.set(me.terrain);
+  $('over').onclick = () => { step(ASK.length); scrollTo(0, 0); };
+
+  /* Builds */
+  const has = b => me.terrain === 'all' || b.t.includes(me.terrain);
+  const score = b => (me.near && b.area === me.near ? 3 : 0) + (me.who && b.w.includes(me.who) ? 2 : 0);
+  const ranked = () => BUILDS.map((b, i) => ({...b, i})).filter(has).sort((a, b) => score(b) - score(a) || (me.who || me.near ? 0 : (a.big || 9) - (b.big || 9)) || b.s - a.s);
+  const why = b => [me.near && b.area === me.near && 'In your area', me.who && b.w.includes(me.who) && WHO[me.who]].filter(Boolean).join(', ');
+  function builds() {
+    const area = $('area').value, hit = ranked().filter(b => !area || b.area === area);
+    const order = hit.filter(b => b.ph), rest = hit.filter(b => !b.ph), lead = [0, 4, 2][order.length % 3]; // big cards lead, so the rest fill rows of three
+    $('grid').innerHTML = order.map((b, i) => `<button class="card${i < lead ? ' big' : ''}" data-i="${b.i}">
+      <div class="ph"><img loading="lazy" src="${img(b.ph[0])}" alt="${esc(b.n)}">${b.v ? '<span class="n">Video</span>' : b.ph.length > 1 ? `<span class="n">${b.ph.length} photos</span>` : ''}</div>
+      <h3>${esc(b.n)}</h3><p>${esc(b.p)}${b.y ? ', ' + esc(b.y.charAt(0).toLowerCase() + b.y.slice(1)) : ''}</p>${why(b) ? `<p class="why">${why(b)}</p>` : ''}</button>`).join('');
+    $('list').innerHTML = rest.map(b => `<li><b>${esc(b.n)}</b><i>${esc(b.y)}</i><span>${esc(b.p)}. ${esc(b.d)}.${(b.l || []).map(l => ` <a href="${esc(l[1])}">${esc(l[0])}</a>`).join('')}</span></li>`).join('');
+    $('also').hidden = !rest.length; $('none').hidden = !!hit.length;
+    $('count').textContent = `${hit.length} of ${BUILDS.length} builds shown${me.who || me.near ? ', best matches first' : ''}`; $('over').hidden = !(me.who || me.near);
+  }
+  $('area').onchange = builds;
+  $('clear').onclick = () => { $('area').value = ''; pick('all'); };
+  $('grid').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) open(BUILDS[b.dataset.i]); });
+
+  /* Build details */
+  const dlg = $('dlg'), gal = $('d-g');
+  const spot = () => Math.round(gal.scrollLeft / (gal.clientWidth || 1));
+  const tell = () => { $('d-c').textContent = `${spot() + 1} of ${gal.children.length}`; };
+  const move = d => { const n = gal.children.length, i = (spot() + d + n) % n; gal.scrollTo({left: i * gal.clientWidth, behavior: calm.matches ? 'auto' : 'smooth'}); };
+  function open(b) {
+    gal.innerHTML = b.ph.map((p, i) => `<img src="${img(p)}" alt="${esc(b.n)}, photo ${i + 1}">`).join('');
+    $('d-nav').hidden = b.ph.length < 2;
+    $('d-n').textContent = b.n; $('d-m').textContent = [b.p, b.y, b.t.map(t => TERRAIN[t].name).join(', ')].filter(Boolean).join(' · ');
+    $('d-d').textContent = b.d;
+    $('d-l').innerHTML = (b.v ? `<button class="btn" data-v="${b.v}">Watch the video</button>` : '') + (b.l || []).map(l => `<a href="${esc(l[1])}">${esc(l[0])}</a>`).join('');
+    dlg.showModal(); gal.scrollLeft = 0; dlg.scrollTop = 0; tell();
+  }
+  gal.addEventListener('scroll', tell, {passive: true});
+  $('d-p').onclick = () => move(-1); $('d-f').onclick = () => move(1);
+  dlg.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); } if (e.key === 'ArrowRight') { e.preventDefault(); move(1); } });
+  $('d-x').onclick = () => dlg.close();
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); const v = e.target.dataset?.v; if (v) { dlg.close(); load(v, true); $('footage').scrollIntoView(); } });
+
+  /* Footage. YouTube only plays inside a page on a real web address, so previews and local files link out instead. */
+  const live = /^https?:$/.test(location.protocol) && self === top && !/claude/.test(location.hostname);
+  const icon = '<svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="46"/><path d="M37 28l30 18-30 18z" fill="#110c08"/></svg>';
+  function load(id, play) {
+    const v = VIDEOS.find(x => x[0] === id), url = `https://www.youtube.com/watch?v=${id}`;
+    document.querySelectorAll('#vids button').forEach(b => b.setAttribute('aria-current', b.dataset.v === id));
+    $('now').innerHTML = `<b>${esc(v[1])}</b><span>${[v[3], v[2]].filter(Boolean).join(', ')}</span>${live ? '' : `<a href="${url}">Watch on YouTube</a>`}`;
+    if (live && play) {
+      $('screen').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&list=${UPLOADS}" title="${esc(v[1])}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    } else {
+      $('screen').innerHTML = `<img src="${img('yt-' + id)}" alt="">` + (live ? `<button class="play" aria-label="Play ${esc(v[1])}">${icon}</button>` : `<a class="play" href="${url}" aria-label="Watch ${esc(v[1])} on YouTube">${icon}</a>`);
+      if (live) $('screen').querySelector('button').onclick = () => load(id, true);
+    }
+  }
+  $('vids').innerHTML = VIDEOS.map(v => `<li><button data-v="${v[0]}"><img loading="lazy" src="${img('yt-' + v[0])}" alt=""><div><b>${esc(v[1])}</b><span>${[v[2], v[3]].filter(Boolean).join(', ')}</span></div></button></li>`).join('');
+  $('vids').addEventListener('click', e => { const b = e.target.closest('button'); if (b) load(b.dataset.v, true); });
+  const tall = new ResizeObserver(() => $('vids').style.setProperty('--ph', $('screen').offsetHeight + 'px')); tall.observe($('screen'));
+
+  /* Press */
+  $('press-list').innerHTML = PRESS.map(p => `<li><a href="${esc(p[3])}"><b>${esc(p[0])}</b><em>${esc(p[1])}</em><span>${p[2]}</span></a></li>`).join('');
+
+  /* Planner */
+  const fields = ['p-j', 'p-s', 'p-n', 'p-l', 'p-m'], KEY = 'dirtsculpt-plan';
+  function text() {
+    const o = id => $(id).selectedOptions[0].text, v = id => $(id).value.trim();
+    return ['Hi Dave,', '', 'I’d like to talk about a build.', '', `Terrain: ${o('p-t')}`, `Who it’s for: ${o('p-w')}`, `The job: ${o('p-j')}`, `Timing: ${o('p-s')}`,
+      (v('p-l') || me.near) && `Location: ${v('p-l') || AREA[me.near]}`, v('p-m') && `\n${v('p-m')}`, v('p-n') && `\n${v('p-n')}`].filter((x, i) => x || i < 4).join('\n');
+  }
+  function mail() {
+    const t = text(); $('mail').textContent = t;
+    $('send').href = `mailto:dave@dirtsculpt.com?subject=${encodeURIComponent('Build inquiry: ' + $('p-t').selectedOptions[0].text)}&body=${encodeURIComponent(t)}`;
+  }
+  try { const s = JSON.parse(localStorage.getItem(KEY)) || {}; for (const f of fields) if (s[f]) $(f).value = s[f]; } catch {}
+  $('plan').addEventListener('input', () => { if ($('p-t').value !== me.terrain) pick($('p-t').value); if ($('p-w').value !== me.who) { me.who = $('p-w').value; apply(); if (at >= ASK.length) { $('s-who').value = me.who; summary(); } } mail(); try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(fields.map(f => [f, $(f).value])))); } catch {} });
+  $('plan').addEventListener('submit', e => e.preventDefault());
+  $('copy').onclick = async () => {
+    let ok = true; try { await navigator.clipboard.writeText(text()); } catch { ok = false; getSelection().selectAllChildren($('mail')); }
+    $('copy').textContent = ok ? 'Copied' : 'Selected, now copy'; setTimeout(() => { $('copy').textContent = 'Copy the text'; }, 2200);
+  };
+
+  /* Arrow steppers beside each select */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.step button'); if (!b) return;
+    const s = b.parentNode.querySelector('select'), n = s.options.length;
+    s.selectedIndex = (s.selectedIndex + +b.dataset.d + n) % n; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true}));
+  });
+
+  load(VIDEOS[0][0]); apply(); step(0);
+  Sky.open();
+}
