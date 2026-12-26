@@ -105,21 +105,50 @@
   /* Build details */
   const dlg = $('dlg'), gal = $('d-g');
   const spot = () => Math.round(gal.scrollLeft / (gal.clientWidth || 1));
-  const tell = () => { $('d-c').textContent = `${spot() + 1} of ${gal.children.length}`; };
+  const tell = () => { $('d-c').textContent = `${spot() + 1} of ${gal.children.length}`; if (gal.matches('.whole')) $('d-m').textContent = gal.children[spot()]?.alt || ''; };
   const move = d => { const n = gal.children.length, i = (spot() + d + n) % n; gal.scrollTo({left: i * gal.clientWidth, behavior: calm.matches ? 'auto' : 'smooth'}); };
-  function open(b) {
-    gal.innerHTML = b.ph.map((p, i) => `<img src="${img(p)}" alt="${esc(b.n)}, photo ${i + 1}">`).join('');
+  function open(b, first = 0) {
+    gal.classList.toggle('whole', !!b.alt); gal.innerHTML = b.ph.map((p, i) => `<img src="${img(p)}" alt="${esc(b.alt ? b.alt[i] : `${b.n}, photo ${i + 1}`)}">`).join('');
     $('d-nav').hidden = b.ph.length < 2;
     $('d-n').textContent = b.n; $('d-m').textContent = [b.p, b.y, b.t.map(t => TERRAIN[t].name).join(', ')].filter(Boolean).join(' · ');
     $('d-d').textContent = b.d;
     $('d-l').innerHTML = (b.v ? `<button class="btn" data-v="${b.v}">Watch the video</button>` : '') + (b.l || []).map(l => `<a href="${esc(l[1])}">${esc(l[0])}</a>`).join('');
-    dlg.showModal(); gal.scrollLeft = 0; dlg.scrollTop = 0; tell();
+    dlg.showModal(); gal.scrollLeft = first * gal.clientWidth; dlg.scrollTop = 0; tell();
   }
   gal.addEventListener('scroll', tell, {passive: true});
   $('d-p').onclick = () => move(-1); $('d-f').onclick = () => move(1);
   dlg.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); } if (e.key === 'ArrowRight') { e.preventDefault(); move(1); } });
   $('d-x').onclick = () => dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); const v = e.target.dataset?.v; if (v) { dlg.close(); load(v, true); $('footage').scrollIntoView(); } });
+
+  /* The photo strip: rolls on its own, holds still under a mouse, a finger or the keyboard. Drag it either way, tap a photo to see it whole */
+  {
+    const reel = $('reel'), track = $('track'), flat = GALLERY.flatMap(g => Array.isArray(g[0]) ? g : [g]), SPEED = 42;
+    const one = p => `<button type="button" data-n="${flat.indexOf(p)}" style="aspect-ratio:${p[1]}/${p[2]}"><img data-src="${img('gallery/' + p[0])}" alt="${esc(p[3])}" width="${p[1]}" height="${p[2]}" draggable="false"></button>`;
+    const row = GALLERY.map(g => Array.isArray(g[0]) ? `<div class="two">${g.map(one).join('')}</div>` : one(g)).join('');
+    track.innerHTML = `<div class="set">${row}</div><div class="set" aria-hidden="true">${row}</div>`;
+    track.lastElementChild.querySelectorAll('button').forEach(b => { b.tabIndex = -1; });
+    let x = 0, v = 0, near = false, over = false, tabbed = false, rest = 0, stopped = calm.matches, grab = null, moved = 0, last = 0, raf = 0;
+    const label = () => { $('roll').textContent = stopped ? 'Play' : 'Pause'; $('roll').setAttribute('aria-label', stopped ? 'Play the photo strip' : 'Pause the photo strip'); };
+    const tick = t => {
+      raf = 0; const dt = Math.min(.05, (t - last) / 1000 || 0), w = track.firstElementChild.offsetWidth; last = t;
+      if (!grab) { const go = stopped || over || tabbed || t < rest || dlg.open ? 0 : SPEED; v += (go - v) * Math.min(1, dt * (Math.abs(v) > SPEED ? 3 : 9)); x += v * dt; }
+      if (w) x = (x % w + w) % w; track.style.transform = `translate3d(${-x}px,0,0)`; if (near) raf = requestAnimationFrame(tick);
+    };
+    new IntersectionObserver(e => { near = e.at(-1).isIntersecting; if (!near) return; track.querySelectorAll('img[data-src]').forEach(i => { i.src = i.dataset.src; i.removeAttribute('data-src'); }); last = performance.now(); raf ||= requestAnimationFrame(tick); }, {rootMargin: '400px 0px'}).observe(reel);
+    reel.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') over = true; }); reel.addEventListener('pointerleave', () => { over = false; });
+    reel.addEventListener('pointerdown', e => { if (e.button) return; grab = {id: e.pointerId, x: e.clientX, t: e.timeStamp}; moved = 0; v = 0; });
+    addEventListener('pointermove', e => {
+      if (grab?.id !== e.pointerId) return; const d = e.clientX - grab.x; moved += Math.abs(d); if (moved > 6) { reel.classList.add('held'); if (!reel.hasPointerCapture(e.pointerId)) reel.setPointerCapture(e.pointerId); }
+      v = -d / Math.max(.008, (e.timeStamp - grab.t) / 1000); x -= d; grab.x = e.clientX; grab.t = e.timeStamp;
+    });
+    for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (grab?.id !== e.pointerId) return; if (moved <= 6 || e.timeStamp - grab.t > 80) v = 0; v = Math.max(-1600, Math.min(1600, v)); grab = null; reel.classList.remove('held'); if (e.pointerType !== 'mouse') rest = performance.now() + 3000; });       // a finger has no hover: a touch holds it for three seconds
+    reel.addEventListener('wheel', e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); x += e.deltaX; } }, {passive: false});
+    track.addEventListener('focusin', e => { if (!e.target.matches(':focus-visible')) return; tabbed = true; reel.scrollLeft = 0; x = Math.max(0, e.target.getBoundingClientRect().left - track.getBoundingClientRect().left - 24); });
+    track.addEventListener('focusout', () => { tabbed = false; });
+    track.addEventListener('click', e => { const b = e.target.closest('button'); if (b && moved <= 6) open({n: 'On the job', alt: flat.map(p => p[3]), ph: flat.map(p => 'gallery/' + p[0]), p: '', y: '', t: [], d: ''}, +b.dataset.n); });
+    $('roll').onclick = () => { stopped = !stopped; label(); }; label();
+  }
 
   /* Footage. YouTube only plays inside a page on a real web address, so previews and local files link out instead. */
   const live = /^https?:$/.test(location.protocol) && self === top && !/claude/.test(location.hostname);

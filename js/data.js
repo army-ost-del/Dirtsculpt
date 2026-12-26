@@ -178,3 +178,24 @@ const PRESS = [
   ['ESPN','X Games Foz do Iguaçu preview: Dave King on BMX trails construction','2013','http://www.espn.com/espn/photos/gallery/_/id/9160181/image/5/dave-king-x-games-foz-do-igua%C3%A7u-preview-bmx-trails-construction',1],
   ['Ride BMX','The story of legalizing Catty Woods and Posh','','https://www.ridebmx.com/features/the-friday-interview-the-story-of-legalizing-catty-woods-posh-with-mike-gentilcore/']
 ];
+
+// The moving photo strip: [file in img/gallery, width, height, what it shows]. Two in one pair of brackets sit one above the other.
+// To add a photo: put it in img/gallery and add a line.
+const GALLERY = [
+  ['crew-tamping', 1400, 933, 'Crew on top of a fresh asphalt roller with a plate compactor'],
+  ['raking-berm', 640, 480, 'Three crew members raking hot asphalt up a berm'],
+  ['loader-drop', 1400, 933, 'A track loader dropping asphalt while the crew waits with rakes'],
+  [['fresh-pump-track', 640, 238, 'A freshly paved pump track under a blue sky'], ['fall-track', 640, 236, 'A paved pump track in the woods in fall']],
+  ['crew-rinse', 1400, 933, 'Crew compacting and rinsing a paved landing'],
+  ['track-rules', 640, 480, 'Kids riding a new track at sunset beside the DirtSculpt sign'],
+  ['plan-black', 1400, 1072, 'Design drawing of a pump track, 155 feet long'],
+  ['crew-loader', 1400, 507, 'The crew and a track loader around a pile of fresh asphalt'],
+  ['park-track', 640, 336, 'A finished paved track in a town park'],
+  ['loader-mono', 1400, 933, 'Steam rising off the asphalt as the loader tips its bucket'],
+  [['park-wide', 640, 231, 'Wide view of a paved pump track beside a big oak'], ['shovels-mono', 1400, 507, 'Two of the crew hand finishing rollers against a gray sky']],
+  ['machines', 640, 480, 'Excavators and a loader on a trailer, headed to a job'],
+  ['checking-line', 1400, 464, 'Checking the line from the top of a roller'],
+  ['fall-berm', 640, 480, 'A paved berm with fallen leaves around it'],
+  ['plan-loop', 640, 322, 'Design rendering of a raised loop with bridges between the jumps'],
+  ['asphalt-pour', 1400, 933, 'Asphalt pouring out of a loader bucket']
+];

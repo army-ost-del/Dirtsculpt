@@ -341,3 +341,23 @@ blockquote{margin-top:48px!important}blockquote p{font-size:clamp(26px,3.4vw,44p
  .opt{font-size:15px;line-height:22px;padding-block:7px;letter-spacing:.07em}#menu.done{display:block;max-width:480px}.set{padding-block:1px}
  #play{display:none}#play2{display:flex;align-items:center;position:relative;z-index:4;width:max-content;height:44px;margin:-60px 0 16px auto!important;translate:none}.plate{width:100%}}
 @media(max-height:560px){.opening #play2{opacity:0;pointer-events:none}}
+
+/* The photo strip rolls by itself; pointing at it, touching it or tabbing into it holds it still */
+#gallery{padding-inline:0;overflow:hidden}
+#gallery .head{padding-inline:max(5vw,18px);max-width:calc(1240px + 2*max(5vw,18px))}
+#gallery .head button{align-self:center}
+main>#gallery>.reel{max-width:none;margin:0;--h:clamp(230px,27vw,400px);overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.reel.held{cursor:grabbing}
+#track{display:flex;width:max-content;will-change:transform}
+#track .set{display:flex;gap:12px;padding-right:12px}
+#track .two{display:grid;gap:12px}
+#track button{display:block;height:var(--h);padding:0;border:0;border-radius:4px;overflow:hidden;background:#241c14;cursor:inherit}
+#track .two button{height:calc(var(--h)/2 - 6px)}
+#track img{display:block;height:100%;width:auto;-webkit-user-drag:none;pointer-events:none}
+@media(hover:hover){#track button:hover{outline:3px solid var(--amber);outline-offset:-3px}#track button:hover img{filter:brightness(1.06)}}
+#track button:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
+.gal.whole img{object-fit:contain}
+/* Dave's badge is drawn in black and orange, so it gets a light ground to sit on */
+.badge{background:var(--sand);padding:clamp(28px,4vw,52px) 18px;text-align:center}
+.badge img{display:block;margin:auto;width:min(400px,76vw);height:auto}
+.playing .badge{display:none}
