@@ -346,16 +346,13 @@ blockquote{margin-top:48px!important}blockquote p{font-size:clamp(26px,3.4vw,44p
 #gallery{padding-inline:0;overflow:hidden}
 #gallery .head{padding-inline:max(5vw,18px);max-width:calc(1240px + 2*max(5vw,18px))}
 #gallery .head button{align-self:center}
-main>#gallery>.reel{max-width:none;margin:0;--h:clamp(230px,27vw,400px);overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+main>#gallery>.reel{max-width:none;margin:0;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;display:grid;gap:10px}
 .reel.held{cursor:grabbing}
-#track{display:flex;width:max-content;will-change:transform}
-#track .set{display:flex;gap:12px;padding-right:12px}
-#track .two{display:grid;gap:12px}
-#track button{display:block;height:var(--h);padding:0;border:0;border-radius:4px;overflow:hidden;background:#241c14;cursor:inherit}
-#track .two button{height:calc(var(--h)/2 - 6px)}
-#track img{display:block;height:100%;width:auto;-webkit-user-drag:none;pointer-events:none}
-@media(hover:hover){#track button:hover{outline:3px solid var(--amber);outline-offset:-3px}#track button:hover img{filter:brightness(1.06)}}
-#track button:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
+.reel>div{position:relative;height:clamp(172px,17.5vw,280px);overflow:hidden}
+.reel button{position:absolute;left:0;top:0;height:100%;padding:0;border:0;border-radius:4px;overflow:hidden;background:#241c14;cursor:inherit}
+.reel img{display:block;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none;pointer-events:none}
+@media(hover:hover){.reel button:hover{outline:3px solid var(--amber);outline-offset:-3px}.reel button:hover img{filter:brightness(1.06)}}
+.reel button:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
 .gal.whole img{object-fit:contain}
 /* Dave's badge is drawn in black and orange, so it gets a light ground to sit on */
 .badge{background:var(--sand);padding:clamp(28px,4vw,52px) 18px;text-align:center}

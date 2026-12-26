@@ -108,7 +108,7 @@
   const tell = () => { $('d-c').textContent = `${spot() + 1} of ${gal.children.length}`; if (gal.matches('.whole')) $('d-m').textContent = gal.children[spot()]?.alt || ''; };
   const move = d => { const n = gal.children.length, i = (spot() + d + n) % n; gal.scrollTo({left: i * gal.clientWidth, behavior: calm.matches ? 'auto' : 'smooth'}); };
   function open(b, first = 0) {
-    gal.classList.toggle('whole', !!b.alt); gal.innerHTML = b.ph.map((p, i) => `<img src="${img(p)}" alt="${esc(b.alt ? b.alt[i] : `${b.n}, photo ${i + 1}`)}">`).join('');
+    gal.classList.toggle('whole', !!b.alt); gal.innerHTML = b.ph.map((p, i) => `<img${b.alt ? ' loading="lazy"' : ''} src="${img(p)}" alt="${esc(b.alt ? b.alt[i] : `${b.n}, photo ${i + 1}`)}">`).join('');
     $('d-nav').hidden = b.ph.length < 2;
     $('d-n').textContent = b.n; $('d-m').textContent = [b.p, b.y, b.t.map(t => TERRAIN[t].name).join(', ')].filter(Boolean).join(' · ');
     $('d-d').textContent = b.d;
@@ -121,32 +121,42 @@
   $('d-x').onclick = () => dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); const v = e.target.dataset?.v; if (v) { dlg.close(); load(v, true); $('footage').scrollIntoView(); } });
 
-  /* The photo strip: rolls on its own, holds still under a mouse, a finger or the keyboard. Drag it either way, tap a photo to see it whole */
+  /* The photo rows: they roll on their own and hold still under a mouse, a finger or the keyboard. Drag either one, tap a photo to see it whole.
+     Only the photos on screen and just outside it exist at any moment, so a long gallery stays light on a phone */
   {
-    const reel = $('reel'), track = $('track'), flat = GALLERY.flatMap(g => Array.isArray(g[0]) ? g : [g]), SPEED = 42;
-    const one = p => `<button type="button" data-n="${flat.indexOf(p)}" style="aspect-ratio:${p[1]}/${p[2]}"><img data-src="${img('gallery/' + p[0])}" alt="${esc(p[3])}" width="${p[1]}" height="${p[2]}" draggable="false"></button>`;
-    const row = GALLERY.map(g => Array.isArray(g[0]) ? `<div class="two">${g.map(one).join('')}</div>` : one(g)).join('');
-    track.innerHTML = `<div class="set">${row}</div><div class="set" aria-hidden="true">${row}</div>`;
-    track.lastElementChild.querySelectorAll('button').forEach(b => { b.tabIndex = -1; });
-    let x = 0, v = 0, near = false, over = false, tabbed = false, rest = 0, stopped = calm.matches, grab = null, moved = 0, last = 0, raf = 0;
-    const label = () => { $('roll').textContent = stopped ? 'Play' : 'Pause'; $('roll').setAttribute('aria-label', stopped ? 'Play the photo strip' : 'Pause the photo strip'); };
-    const tick = t => {
-      raf = 0; const dt = Math.min(.05, (t - last) / 1000 || 0), w = track.firstElementChild.offsetWidth; last = t;
-      if (!grab) { const go = stopped || over || tabbed || t < rest || dlg.open ? 0 : SPEED; v += (go - v) * Math.min(1, dt * (Math.abs(v) > SPEED ? 3 : 9)); x += v * dt; }
-      if (w) x = (x % w + w) % w; track.style.transform = `translate3d(${-x}px,0,0)`; if (near) raf = requestAnimationFrame(tick);
+    const reel = $('reel'), rows = [...reel.children], whole = {n: 'On the job', alt: GALLERY.map(p => p[3]), ph: GALLERY.map(p => 'gallery/' + p[0]), p: '', y: '', t: [], d: ''}, GAP = 10;
+    let near = false, over = false, tabbed = false, rest = 0, stopped = calm.matches, grab = null, moved = 0, last = 0, raf = 0, wide = 0;
+    const R = rows.map((el, k) => ({el, speed: k ? 30 : 38, x: 0, v: 0, on: new Map(), all: GALLERY.map((p, n) => ({n, p})).filter(e => e.n % 2 === k), total: 0}));
+    const measure = () => { wide = reel.clientWidth; for (const r of R) { const h = r.el.clientHeight, was = r.total; let at = 0; for (const e of r.all) { e.at = at; e.w = Math.round(h * e.p[1] / e.p[2]); at += e.w + GAP; } r.total = at; if (was) r.x *= at / was; for (const b of r.on.values()) b.remove(); r.on.clear(); } };
+    const make = e => { const b = document.createElement('button'), i = new Image(); b.type = 'button'; b.dataset.n = e.n; b.style.width = e.w + 'px'; i.alt = e.p[3]; i.draggable = false; i.decoding = 'async'; i.src = img('gallery/s/' + e.p[0]); b.append(i); return b; };
+    const lay = r => {
+      if (!r.total) return; r.x = (r.x % r.total + r.total) % r.total; const pad = Math.max(500, wide * .6);
+      for (const e of r.all) {
+        let at = e.at - r.x; if (at > r.total / 2) at -= r.total; if (at + e.w < -pad && at + r.total < wide + pad) at += r.total;
+        const show = at + e.w > -pad && at < wide + pad; let b = r.on.get(e.n);
+        if (show && !b) { b = make(e); r.on.set(e.n, b); const after = r.all.slice(r.all.indexOf(e) + 1).map(q => r.on.get(q.n)).find(Boolean); r.el.insertBefore(b, after || null); }
+        if (show) b.style.transform = `translate3d(${at}px,0,0)`; else if (b) { b.remove(); r.on.delete(e.n); }
+      }
     };
-    new IntersectionObserver(e => { near = e.at(-1).isIntersecting; if (!near) return; track.querySelectorAll('img[data-src]').forEach(i => { i.src = i.dataset.src; i.removeAttribute('data-src'); }); last = performance.now(); raf ||= requestAnimationFrame(tick); }, {rootMargin: '400px 0px'}).observe(reel);
+    const tick = t => {
+      raf = 0; const dt = Math.min(.05, (t - last) / 1000 || 0), hold = stopped || over || tabbed || grab || t < rest || dlg.open; last = t;
+      for (const r of R) { if (grab?.r !== r) { const go = hold ? 0 : r.speed; r.v += (go - r.v) * Math.min(1, dt * (Math.abs(r.v) > r.speed ? 3 : 9)); r.x += r.v * dt; } lay(r); }
+      if (near) raf = requestAnimationFrame(tick);
+    };
+    const label = () => { $('roll').textContent = stopped ? 'Play' : 'Pause'; $('roll').setAttribute('aria-label', stopped ? 'Play the photo gallery' : 'Pause the photo gallery'); };
+    new ResizeObserver(measure).observe(reel); measure();
+    new IntersectionObserver(e => { near = e.at(-1).isIntersecting; if (near) { last = performance.now(); raf ||= requestAnimationFrame(tick); } }, {rootMargin: '400px 0px'}).observe(reel);
     reel.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') over = true; }); reel.addEventListener('pointerleave', () => { over = false; });
-    reel.addEventListener('pointerdown', e => { if (e.button) return; grab = {id: e.pointerId, x: e.clientX, t: e.timeStamp}; moved = 0; v = 0; });
+    reel.addEventListener('pointerdown', e => { const r = R.find(q => q.el.contains(e.target)); if (e.button || !r) return; grab = {r, id: e.pointerId, x: e.clientX, t: e.timeStamp}; moved = 0; r.v = 0; });
     addEventListener('pointermove', e => {
-      if (grab?.id !== e.pointerId) return; const d = e.clientX - grab.x; moved += Math.abs(d); if (moved > 6) { reel.classList.add('held'); if (!reel.hasPointerCapture(e.pointerId)) reel.setPointerCapture(e.pointerId); }
-      v = -d / Math.max(.008, (e.timeStamp - grab.t) / 1000); x -= d; grab.x = e.clientX; grab.t = e.timeStamp;
+      if (grab?.id !== e.pointerId) return; const d = e.clientX - grab.x, r = grab.r; moved += Math.abs(d); if (moved > 6 && !reel.hasPointerCapture(e.pointerId)) { reel.classList.add('held'); reel.setPointerCapture(e.pointerId); }
+      r.v = -d / Math.max(.008, (e.timeStamp - grab.t) / 1000); r.x -= d; grab.x = e.clientX; grab.t = e.timeStamp;
     });
-    for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (grab?.id !== e.pointerId) return; if (moved <= 6 || e.timeStamp - grab.t > 80) v = 0; v = Math.max(-1600, Math.min(1600, v)); grab = null; reel.classList.remove('held'); if (e.pointerType !== 'mouse') rest = performance.now() + 3000; });       // a finger has no hover: a touch holds it for three seconds
-    reel.addEventListener('wheel', e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); x += e.deltaX; } }, {passive: false});
-    track.addEventListener('focusin', e => { if (!e.target.matches(':focus-visible')) return; tabbed = true; reel.scrollLeft = 0; x = Math.max(0, e.target.getBoundingClientRect().left - track.getBoundingClientRect().left - 24); });
-    track.addEventListener('focusout', () => { tabbed = false; });
-    track.addEventListener('click', e => { const b = e.target.closest('button'); if (b && moved <= 6) open({n: 'On the job', alt: flat.map(p => p[3]), ph: flat.map(p => 'gallery/' + p[0]), p: '', y: '', t: [], d: ''}, +b.dataset.n); });
+    for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (grab?.id !== e.pointerId) return; const r = grab.r; r.v = moved <= 6 || e.timeStamp - grab.t > 80 ? 0 : Math.max(-1600, Math.min(1600, r.v)); grab = null; reel.classList.remove('held'); if (e.pointerType !== 'mouse') rest = performance.now() + 3000; });       // a finger has no hover: a touch holds it for three seconds
+    reel.addEventListener('wheel', e => { const r = R.find(q => q.el.contains(e.target)); if (r && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); r.x += e.deltaX; } }, {passive: false});
+    reel.addEventListener('focusin', e => { if (!e.target.matches(':focus-visible')) return; tabbed = true; const r = R.find(q => q.el.contains(e.target)); r.el.scrollLeft = reel.scrollLeft = 0; r.x = r.all.find(q => q.n === +e.target.dataset.n).at - 24; });
+    reel.addEventListener('focusout', () => { tabbed = false; });
+    reel.addEventListener('click', e => { const b = e.target.closest('button'); if (b && moved <= 6 || b && !e.detail) open(whole, +b.dataset.n); });
     $('roll').onclick = () => { stopped = !stopped; label(); }; label();
   }
 
