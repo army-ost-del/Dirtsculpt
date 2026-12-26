@@ -203,7 +203,7 @@ const GALLERY = [
   ['marsh-berm-2', 1400, 788, 'A finished berm with orange coping, Big Marsh, Chicago'],
   ['compact-2', 1400, 933, 'Walking a plate compactor off a paved face'],
   ['fresh-pump-track', 640, 238, 'A freshly paved pump track under a blue sky'],
-  ['marsh-top', 1100, 1100, 'The build from straight above, half paved, Big Marsh, Chicago'],
+  ['marsh-top', 1100, 1100, 'The park from straight above, half paved, Big Marsh, Chicago'],
   ['mono-point', 1400, 933, 'Talking through the shape of a paved landing'],
   ['marsh-jumps', 1400, 788, 'Paved jumps side by side, Big Marsh, Chicago'],
   ['roots', 1400, 507, 'Pulling an old stump out of the dirt'],
