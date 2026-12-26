@@ -228,4 +228,4 @@ const Dirt = (() => {
     paint(f) { skin = f; cv.style.transition = 'opacity .4s .5s'; cv.style.opacity = f ? 0 : 1; draw(performance.now() / 1000); }
   };
 })();
-if (!window.RIDE) document.head.append(Object.assign(document.createElement('script'), {src: 'js/ride.js'}));
+if (!window.RIDE) document.head.append(Object.assign(document.createElement('script'), {src: 'js/ride.js' + new URL(document.currentScript.src).search}));
