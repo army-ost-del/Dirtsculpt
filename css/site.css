@@ -358,3 +358,12 @@ main>#gallery>.reel{max-width:none;margin:0;overflow:hidden;touch-action:pan-y;c
 .badge{background:var(--sand);padding:clamp(28px,4vw,52px) 18px;text-align:center}
 .badge img{display:block;margin:auto;width:min(400px,76vw);height:auto}
 .playing .badge{display:none}
+
+/* Events & Partnerships: three videos side by side, the channel in a bar below */
+.shows{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 24px}
+.shows .play svg{width:64px;height:64px}
+.shows h3{margin-top:14px}.shows p{color:var(--dim);font-size:15px}.shows .by{font-size:14px;margin-top:2px;color:var(--sand)}
+.channel{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;margin-top:32px!important;padding:18px 20px;background:var(--deep);border-left:4px solid var(--amber);border-radius:0 4px 4px 0}
+.channel b{font-size:20px;font-weight:800;font-stretch:115%}.channel span{color:var(--dim)}
+.channel p{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 24px}
+@media(max-width:700px){.shows{grid-template-columns:minmax(0,1fr)}.channel p{margin-left:0}}

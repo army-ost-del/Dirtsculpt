@@ -179,6 +179,14 @@ const PRESS = [
   ['Ride BMX','The story of legalizing Catty Woods and Posh','','https://www.ridebmx.com/features/the-friday-interview-the-story-of-legalizing-catty-woods-posh-with-mike-gentilcore/']
 ];
 
+// Events & Partnerships: videos on other channels that Dave was part of or featured in.
+//   [YouTube id, title, length, year, whose channel, what it is]. The picture is img/yt-<id>.webp
+const EVENTS = [
+  ['RZ78BW147lI', 'Shaping Earth at the X Games', '1:46', '2018', 'KEEN Utility', 'Dave and the DirtSculpt crew on the 2018 X Games course'],
+  ['qv3vi6LsKJc', 'Red Bull Dirt Conquers', '3:15', '2014', 'Red Bull', 'A BMX street park made from dirt in Guadalajara'],
+  ['gEX3X0M4PK0', 'TRA Pro 20: Dave King and J.P. Dennis', '0:54', '2021', 'TRA BMX', 'Dave racing in heat 2, moto 5']
+];
+
 // The moving photos: [file, width, height, what it shows]. They deal out into two rows, odd ones on top, even ones below.
 // To add a photo: put it in img/gallery, put a small copy (480 tall) with the same name in img/gallery/s, and add a line.
 const GALLERY = [

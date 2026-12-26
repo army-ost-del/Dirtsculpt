@@ -178,6 +178,18 @@
   $('vids').addEventListener('click', e => { const b = e.target.closest('button'); if (b) load(b.dataset.v, true); });
   const tall = new ResizeObserver(() => $('vids').style.setProperty('--ph', $('screen').offsetHeight + 'px')); tall.observe($('screen'));
 
+  /* Events & Partnerships: each one plays right in its card, one at a time */
+  {
+    const still = (b, v) => { b.innerHTML = `<img loading="lazy" src="${img('yt-' + v[0])}" alt="">` + (live ? `<button class="play" aria-label="Play ${esc(v[1])}">${icon}</button>` : `<a class="play" href="https://www.youtube.com/watch?v=${v[0]}" aria-label="Watch ${esc(v[1])} on YouTube">${icon}</a>`); };
+    $('shows').innerHTML = EVENTS.map(v => `<li><div class="screen"></div><h3>${esc(v[1])}</h3><p>${esc(v[5])}</p><p class="by">${esc(v[4])}, ${v[3]}, ${v[2]}</p></li>`).join('');
+    const all = [...$('shows').querySelectorAll('.screen')]; all.forEach((b, i) => still(b, EVENTS[i]));
+    $('shows').addEventListener('click', e => {
+      const b = e.target.closest('button.play')?.parentElement; if (!b) return; const v = EVENTS[all.indexOf(b)];
+      all.forEach((o, i) => { if (o !== b && o.querySelector('iframe')) still(o, EVENTS[i]); });
+      b.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v[0]}?autoplay=1&rel=0&playsinline=1" title="${esc(v[1])}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    });
+  }
+
   /* Press */
 const cite = p => `<li><a href="${esc(p[3])}"><b>${esc(p[0])}</b><em>${esc(p[1])}</em><span>${p[2]}</span></a></li>`, lead = PRESS.filter(p => p[4]), others = PRESS.filter(p => !p[4]);
   $('press-top').innerHTML = lead.map(cite).join(''); $('press-list').innerHTML = others.map(cite).join(''); $('press').firstElementChild.textContent = `${others.length} more articles and podcasts`;
